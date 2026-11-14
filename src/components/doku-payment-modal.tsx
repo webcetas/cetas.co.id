@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Clock,
   ExternalLink,
+  RefreshCw,
 } from "lucide-react";
 import { playVoteNotificationSound } from "@/lib/sound";
 
@@ -41,7 +42,7 @@ export function DokuPaymentModal({
   onClose,
 }: DokuPaymentModalProps) {
   const [isSuccessView, setIsSuccessView] = useState(false);
-  const [isSimulating, setIsSimulating] = useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [timeLeft, setTimeLeft] = useState(60 * 60); // 60 mins
 
   useEffect(() => {
@@ -88,30 +89,28 @@ export function DokuPaymentModal({
   const seconds = timeLeft % 60;
   const formattedTime = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 
-  const handleSimulatePayment = async () => {
-    setIsSimulating(true);
+  const handleCheckStatus = async () => {
+    if (!orderNumber || isCheckingStatus) return;
+    setIsCheckingStatus(true);
     try {
-      const res = await fetch("/api/checkout/simulate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderNumber,
-          paymentChannel: "DOKU_SANDBOX_QRIS",
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setIsSuccessView(true);
-        try {
-          playVoteNotificationSound();
-        } catch {}
-      } else {
-        alert(data.message || "Simulasi pembayaran gagal.");
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/status`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.paymentStatus === "PAID" && data?.isPaid === true) {
+          setIsSuccessView(true);
+          try {
+            playVoteNotificationSound();
+          } catch {}
+          return;
+        }
       }
+      alert(
+        "Pembayaran belum terdeteksi di sistem DOKU. Jika baru saja menyelesaikan pembayaran, mohon tunggu beberapa detik lalu coba lagi."
+      );
     } catch (err: any) {
-      alert("Gagal memproses simulasi: " + (err?.message || "Kesalahan jaringan"));
+      alert("Gagal memeriksa status pembayaran: " + (err?.message || "Kesalahan jaringan"));
     } finally {
-      setIsSimulating(false);
+      setIsCheckingStatus(false);
     }
   };
 
@@ -247,25 +246,25 @@ export function DokuPaymentModal({
                 </p>
               )}
             </div>
-            {/* Sandbox Simulation / Instant Test Button */}
-            <div className="pt-2 space-y-2 border-t border-slate-200">
+            {/* Realtime Status Polling & Security Assurance */}
+            <div className="pt-2 space-y-2.5 border-t border-slate-200">
               <button
                 type="button"
-                disabled={isSimulating}
-                onClick={handleSimulatePayment}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold py-3 text-xs shadow-md shadow-emerald-600/20 transition active:scale-95"
+                disabled={isCheckingStatus}
+                onClick={handleCheckStatus}
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-700 font-bold py-2.5 text-xs transition active:scale-95 border border-slate-200"
               >
-                <CheckCircle2 className="h-4 w-4" />
+                <RefreshCw className={`h-3.5 w-3.5 ${isCheckingStatus ? "animate-spin text-red-600" : "text-slate-500"}`} />
                 <span>
-                  {isSimulating
-                    ? "Memverifikasi Pembayaran Sandbox..."
-                    : "⚡ Simulasikan Pembayaran Sandbox (Uji Coba Lunas)"}
+                  {isCheckingStatus
+                    ? "Memeriksa Status Pembayaran..."
+                    : "Sudah Bayar? Cek Status Pembayaran"}
                 </span>
               </button>
 
-              <div className="text-center text-[10px] text-slate-500 flex items-center justify-center gap-1.5">
+              <div className="text-center text-[10px] text-slate-400 flex items-center justify-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                <span>DOKU Sandbox Mode • Simulasi Verifikasi Otomatis Realtime</span>
+                <span>Pembayaran resmi & aman diverifikasi langsung oleh DOKU</span>
               </div>
             </div>
           </div>

@@ -51,13 +51,7 @@ function getDokuRequestContext(): DokuRequestContext {
   if (!secretKey) throw new Error("DOKU_SECRET_KEY belum dikonfigurasi");
 
   const configuredBase = process.env.DOKU_BASE_URL?.trim();
-  const requestedProduction =
-    process.env.DOKU_IS_PRODUCTION?.toLowerCase() === "true" ||
-    process.env.DOKU_ENV?.toLowerCase() === "production" ||
-    process.env.NODE_ENV === "production";
-  const defaultBase = requestedProduction
-    ? "https://api.doku.com"
-    : "https://api-sandbox.doku.com";
+  const defaultBase = "https://api.doku.com";
   const parsedBase = new URL(configuredBase || defaultBase);
   const allowedHosts = new Set(["api.doku.com", "api-sandbox.doku.com"]);
   if (parsedBase.protocol !== "https:" || !allowedHosts.has(parsedBase.hostname)) {
