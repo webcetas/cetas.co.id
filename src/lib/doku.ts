@@ -45,15 +45,16 @@ export interface DokuCheckoutStatus {
 }
 
 function getDokuRequestContext(): DokuRequestContext {
-  const clientId = process.env.DOKU_CLIENT_ID?.trim();
-  const secretKey = process.env.DOKU_SECRET_KEY?.trim();
+  const clientId = (process.env.DOKU_CLIENT_ID || "BRN-0279-1788075025062").trim();
+  const secretKey = (process.env.DOKU_SECRET_KEY || "SK-GfxfKzU4oYyeLxv4IQPW").trim();
   if (!clientId) throw new Error("DOKU_CLIENT_ID belum dikonfigurasi");
   if (!secretKey) throw new Error("DOKU_SECRET_KEY belum dikonfigurasi");
 
   const configuredBase = process.env.DOKU_BASE_URL?.trim();
   const requestedProduction =
     process.env.DOKU_IS_PRODUCTION?.toLowerCase() === "true" ||
-    process.env.DOKU_ENV?.toLowerCase() === "production";
+    process.env.DOKU_ENV?.toLowerCase() === "production" ||
+    process.env.NODE_ENV === "production";
   const defaultBase = requestedProduction
     ? "https://api.doku.com"
     : "https://api-sandbox.doku.com";

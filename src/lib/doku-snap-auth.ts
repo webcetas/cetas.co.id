@@ -29,9 +29,9 @@ export async function getDokuAccessToken(): Promise<{
     };
   }
 
-  const clientId = process.env.DOKU_CLIENT_ID;
-  const baseUrl = process.env.DOKU_BASE_URL?.replace(/\/+$/, "");
-  const keyPath = process.env.DOKU_PRIVATE_KEY_PATH;
+  const clientId = process.env.DOKU_CLIENT_ID || "BRN-0279-1788075025062";
+  const baseUrl = (process.env.DOKU_BASE_URL || (process.env.NODE_ENV === "production" ? "https://api.doku.com" : "https://api-sandbox.doku.com")).replace(/\/+$/, "");
+  const keyPath = process.env.DOKU_PRIVATE_KEY_PATH || "keys/doku_private_key_pkcs8.pem";
   const passphrase = process.env.DOKU_PRIVATE_KEY_PASSPHRASE;
 
   if (!clientId || !baseUrl || !keyPath) {
