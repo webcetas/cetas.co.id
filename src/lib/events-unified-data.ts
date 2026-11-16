@@ -111,6 +111,7 @@ export interface UnifiedEvent {
   isOpenOnlineRegistration: boolean;
   price: number; // 0 = Gratis
   priceLabel: string;
+  isFreeRegistration?: boolean;
   allowDownPayment?: boolean; // Mengizinkan pembayaran bertahap (Down Payment)
   minDownPaymentAmount?: number; // Minimal transfer DP (e.g. 200000)
   quotaTotal: number;

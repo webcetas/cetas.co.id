@@ -143,10 +143,22 @@ export function CetasHorizontalSlider({
 
               {/* Top Badges */}
               <div className="relative z-10 p-4 flex items-center justify-between gap-2 pointer-events-none">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3 py-1 text-[10px] font-black uppercase text-slate-950 shadow-lg shadow-emerald-500/30">
-                  <span className="h-2 w-2 rounded-full bg-slate-950 animate-pulse" />
-                  LIVE
-                </span>
+                {ev.status === "FINISHED" ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-700/90 border border-slate-500/50 px-3 py-1 text-[10px] font-black uppercase text-slate-200 shadow-lg">
+                    <span className="h-2 w-2 rounded-full bg-slate-400" />
+                    SELESAI
+                  </span>
+                ) : ev.status === "DRAFT" ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/90 border border-amber-400/50 px-3 py-1 text-[10px] font-black uppercase text-slate-950 shadow-lg">
+                    <span className="h-2 w-2 rounded-full bg-slate-950" />
+                    SEGERA HADIR
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3 py-1 text-[10px] font-black uppercase text-slate-950 shadow-lg shadow-emerald-500/30">
+                    <span className="h-2 w-2 rounded-full bg-slate-950 animate-pulse" />
+                    LIVE
+                  </span>
+                )}
                 <span className="rounded-full bg-[#06132E]/90 backdrop-blur-md border border-[#00D9FF]/50 px-3 py-1 text-[10px] font-black uppercase text-white shadow-md font-mono">
                   {ev.category || "KOMPETISI"}
                 </span>
@@ -186,7 +198,15 @@ export function CetasHorizontalSlider({
 
                 {/* Main Action CTA Button */}
                 <div className="pt-2">
-                  {mode === "vote" ? (
+                  {ev.status === "FINISHED" ? (
+                    <Link
+                      href={mode === "vote" ? `/e/${eventSlug}?tab=vote` : eventMicrositeUrl}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/80 text-slate-200 font-bold py-3 text-xs uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-95"
+                    >
+                      <span>HASIL AKHIR &amp; ARSIP</span>
+                      <ArrowRight className="h-4 w-4 text-slate-400" />
+                    </Link>
+                  ) : mode === "vote" ? (
                     <Link
                       href={`/e/${eventSlug}?tab=vote`}
                       className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black py-3 text-xs uppercase tracking-wider shadow-lg shadow-amber-500/40 transition-all hover:scale-[1.02] active:scale-95"

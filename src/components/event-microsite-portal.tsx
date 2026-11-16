@@ -72,8 +72,8 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
   const searchParams = useSearchParams();
   const queryTab = searchParams?.get("tab")?.toLowerCase();
 
-  // Active tab: home (overview), vote, tickets, register, leaderboard, info
-  const [activeTab, setActiveTab] = useState<"home" | "vote" | "tickets" | "register" | "leaderboard" | "info">("home");
+  // Active tab: home (overview), vote, tickets, register, leaderboard, coach (portal pelatih), info
+  const [activeTab, setActiveTab] = useState<"home" | "vote" | "tickets" | "register" | "leaderboard" | "coach" | "info">("home");
   const [eventData, setEventData] = useState<UnifiedEvent | null>(null);
   const [votingData, setVotingData] = useState<EventVotingConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -151,8 +151,8 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
   // Sync initial tab from query parameter
   useEffect(() => {
     if (queryTab) {
-      if (["home", "vote", "tickets", "register", "leaderboard", "info"].includes(queryTab)) {
-        setActiveTab(queryTab as any);
+      if (["home", "vote", "tickets", "register", "leaderboard", "coach", "info"].includes(queryTab)) {
+        setActiveTab((queryTab === "info" ? "coach" : queryTab) as any);
       }
     }
   }, [queryTab]);
@@ -398,12 +398,74 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
     }
   };
 
+  // Check if this event has free registration (price = 0, or isFreeRegistration = true, or priceLabel contains "gratis")
+  const isFreeRegistration = Boolean(
+    eventData &&
+      (Number(eventData.price) === 0 ||
+        eventData.isFreeRegistration === true ||
+        eventData.priceLabel?.toLowerCase().includes("gratis"))
+  );
+  const registrationPrice = isFreeRegistration ? 0 : Number(eventData?.price) || 0;
+
+  const handleRegistrationSubmit = async () => {
+    if (!regTeamName || !regSchool || !regLeaderName || !regWhatsapp) {
+      alert("Mohon lengkapi Nama Pleton, Asal Sekolah, Nama Danton/Official, dan No. WhatsApp.");
+      return;
+    }
+
+    const cleanPhone = regWhatsapp.replace(/\D/g, "") || "081234567890";
+    const leaderEmail = regEmail || `${cleanPhone}@cetas.co.id`;
+
+    if (isFreeRegistration) {
+      // 100% BEBAS BIAYA (GRATIS) -> Daftarkan langsung ke database tanpa gateway pembayaran
+      setIsProcessingCheckout(true);
+      try {
+        const res = await fetch("/api/attendees", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            eventId: eventData?.id || "ev-384054",
+            eventName: eventData?.title || "LKBB BARAVOS",
+            fullName: regTeamName,
+            institution: regSchool,
+            category: regLevel,
+            phone: regWhatsapp,
+            email: leaderEmail,
+            notes: `Official/Danton: ${regLeaderName} | Pendaftaran Bebas Biaya (100% Gratis)`,
+            registrationFeeTotal: 0,
+            registrationFeePaid: 0,
+            registrationPaymentStatus: "LUNAS",
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "Gagal memproses pendaftaran tim.");
+        }
+
+        setRegisteredSuccess({
+          regId: data.attendee?.id || `reg-${Date.now()}`,
+          teamName: regTeamName,
+          school: regSchool,
+          amountPaid: 0,
+        });
+      } catch (err: any) {
+        alert("Pendaftaran gagal: " + (err?.message || "Kesalahan jaringan"));
+      } finally {
+        setIsProcessingCheckout(false);
+      }
+    } else {
+      // Event berbayar -> Buka DOKU Checkout
+      handleOpenRegistrationCheckout();
+    }
+  };
+
   const handleOpenRegistrationCheckout = async () => {
     if (!regTeamName || !regSchool || !regLeaderName || !regWhatsapp) {
       alert("Mohon lengkapi Nama Pleton, Asal Sekolah, Nama Danton/Official, dan No. WhatsApp.");
       return;
     }
-    const totalFee = Number(eventData?.price) || 350000;
+    const totalFee = registrationPrice;
     const dpMin = Number(eventData?.minDownPaymentAmount) || Math.round(totalFee / 2);
     const amountToPay = regPaymentScheme === "DP" ? dpMin : totalFee;
     const cleanPhone = regWhatsapp.replace(/\D/g, "") || "081234567890";
@@ -689,14 +751,14 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
           <div className="hidden md:flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
             {[
               { id: "home", label: "Beranda", icon: Home },
-              { id: "vote", label: "E-Voting", icon: Vote, badge: "LIVE" },
+              { id: "vote", label: "E-Voting", icon: Vote, badge: eventData?.status === "FINISHED" ? undefined : "LIVE" },
               { id: "tickets", label: "Beli Tiket", icon: Ticket },
               { id: "register", label: "Daftar Tim", icon: UserPlus },
               { id: "leaderboard", label: "Klasemen Juara", icon: Trophy },
-              { id: "info", label: "Juknis & Info", icon: FileText },
+              { id: "coach", label: "Portal Pelatih", icon: GraduationCap },
             ].map((tab) => {
               const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
+              const isActive = activeTab === tab.id || (tab.id === "coach" && activeTab === "info");
               return (
                 <button
                   key={tab.id}
@@ -907,7 +969,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                           PORTAL RESMI
                         </div>
                         <div className="text-[9px] text-amber-400/90 font-mono whitespace-nowrap">
-                          KEJUARAAN RESMI • AKTIF
+                          {eventData.status === "FINISHED" ? "KEJUARAAN RESMI • SELESAI" : "KEJUARAAN RESMI • AKTIF"}
                         </div>
                       </div>
                     </div>
@@ -950,7 +1012,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                       🗳️
                     </span>
                     <span className="text-[10px] font-black uppercase text-amber-400 px-2 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/20">
-                      LIVE VOTE
+                      {eventData.status === "FINISHED" ? "HASIL VOTE" : "LIVE VOTE"}
                     </span>
                   </div>
                   <h3 className="text-base font-black text-white">E-Voting Pleton Favorit</h3>
@@ -1003,7 +1065,9 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   </div>
                   <h3 className="text-base font-black text-white">Pendaftaran Kontingen</h3>
                   <p className="text-xs text-slate-300 mt-1">
-                    Daftarkan pasukan sekolah SD, SMP, SMA atau Purna. Pilihan skema pembayaran lunas atau DP 50%.
+                    {isFreeRegistration
+                      ? "Daftarkan pasukan sekolah SD, SMP, SMA atau Purna secara 100% Bebas Biaya (Gratis)."
+                      : "Daftarkan pasukan sekolah SD, SMP, SMA atau Purna. Pilihan skema pembayaran lunas atau DP 50%."}
                   </p>
                 </div>
                 <div className="pt-4 border-t border-purple-500/20 mt-4 text-xs font-black text-purple-300 flex items-center justify-between group-hover:translate-x-1 transition">
@@ -1069,15 +1133,15 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
 
               <div className="p-5 rounded-3xl border border-white/10 bg-white/5 space-y-2">
                 <div className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
-                  <FileText className="h-4 w-4 text-amber-400" />
-                  <span>Petunjuk Teknis (Juknis)</span>
+                  <GraduationCap className="h-4 w-4 text-amber-400" />
+                  <span>Portal Pelatih &amp; Juknis</span>
                 </div>
-                <div className="text-sm font-black text-white">Berkas Resmi LKBB</div>
+                <div className="text-sm font-black text-white">Berkas Resmi &amp; Undangan</div>
                 <button
-                  onClick={() => setActiveTab("info")}
+                  onClick={() => setActiveTab("coach")}
                   className="text-xs text-amber-400 font-bold hover:underline inline-flex items-center gap-1"
                 >
-                  <span>Lihat Dokumen & Rundown →</span>
+                  <span>Buka Portal Pelatih →</span>
                 </button>
               </div>
             </div>
@@ -1616,65 +1680,101 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   </div>
                 </div>
 
-                {/* Payment Scheme Selector (Full vs DP) */}
-                <div className="space-y-3 pt-4 border-t border-white/10">
-                  <label className="text-xs font-black text-slate-300 uppercase tracking-wider block">
-                    3. Skema Biaya Pendaftaran:
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div
-                      onClick={() => setRegPaymentScheme("LUNAS")}
-                      className={`cursor-pointer p-4 rounded-2xl border-2 transition ${
-                        regPaymentScheme === "LUNAS"
-                          ? "border-emerald-400 bg-emerald-500/10"
-                          : "border-white/10 bg-white/5"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-black text-xs text-white">Pembayaran Penuh (Lunas)</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">Resmi</span>
+                {/* Payment Scheme / Free Registration Section */}
+                {isFreeRegistration ? (
+                  <div className="space-y-3 pt-4 border-t border-white/10">
+                    <label className="text-xs font-black text-slate-300 uppercase tracking-wider block">
+                      3. Biaya Pendaftaran:
+                    </label>
+                    <div className="p-4 sm:p-5 rounded-2xl border-2 border-emerald-500/50 bg-emerald-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 flex items-center justify-center font-black text-lg shrink-0">
+                          ✓
+                        </div>
+                        <div>
+                          <div className="font-black text-sm text-white flex items-center gap-2">
+                            <span>Bebas Biaya Pendaftaran</span>
+                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/30 border border-emerald-400/50 text-emerald-300 font-black uppercase tracking-wider">
+                              100% GRATIS
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-300 mt-1">
+                            Pendaftaran kontingen sekolah tidak dipungut biaya apapun (bebas biaya).
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-lg font-black font-mono text-emerald-400">
-                        {formatRupiah(eventData.price || 350000)}
+                      <div className="sm:text-right shrink-0">
+                        <div className="text-2xl font-black font-mono text-emerald-400">Rp 0</div>
+                        <div className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider">BEBAS BIAYA</div>
                       </div>
-                      <p className="text-[10px] text-slate-400 mt-1">Langsung mengamankan nomor undian resmi kontingen.</p>
-                    </div>
-
-                    <div
-                      onClick={() => setRegPaymentScheme("DP")}
-                      className={`cursor-pointer p-4 rounded-2xl border-2 transition ${
-                        regPaymentScheme === "DP"
-                          ? "border-amber-400 bg-amber-500/10"
-                          : "border-white/10 bg-white/5"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-black text-xs text-white">Down Payment (DP)</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">Fleksibel</span>
-                      </div>
-                      <div className="text-lg font-black font-mono text-amber-400">
-                        {formatRupiah(eventData.minDownPaymentAmount || Math.round((eventData.price || 350000) / 2))}
-                      </div>
-                      <p className="text-[10px] text-slate-400 mt-1">Kunci kuota sekarang, sisa pembayaran dapat dilunasi saat TM.</p>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-3 pt-4 border-t border-white/10">
+                    <label className="text-xs font-black text-slate-300 uppercase tracking-wider block">
+                      3. Skema Biaya Pendaftaran:
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div
+                        onClick={() => setRegPaymentScheme("LUNAS")}
+                        className={`cursor-pointer p-4 rounded-2xl border-2 transition ${
+                          regPaymentScheme === "LUNAS"
+                            ? "border-emerald-400 bg-emerald-500/10"
+                            : "border-white/10 bg-white/5"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-black text-xs text-white">Pembayaran Penuh (Lunas)</span>
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">Resmi</span>
+                        </div>
+                        <div className="text-lg font-black font-mono text-emerald-400">
+                          {formatRupiah(registrationPrice)}
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1">Langsung mengamankan nomor undian resmi kontingen.</p>
+                      </div>
+
+                      {eventData?.allowDownPayment && (
+                        <div
+                          onClick={() => setRegPaymentScheme("DP")}
+                          className={`cursor-pointer p-4 rounded-2xl border-2 transition ${
+                            regPaymentScheme === "DP"
+                              ? "border-amber-400 bg-amber-500/10"
+                              : "border-white/10 bg-white/5"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-black text-xs text-white">Down Payment (DP)</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">Fleksibel</span>
+                          </div>
+                          <div className="text-lg font-black font-mono text-amber-400">
+                            {formatRupiah(eventData.minDownPaymentAmount || Math.round(registrationPrice / 2))}
+                          </div>
+                          <p className="text-[10px] text-slate-400 mt-1">Kunci kuota sekarang, sisa pembayaran dapat dilunasi saat TM.</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Registration CTA */}
                 <button
-                  onClick={handleOpenRegistrationCheckout}
+                  onClick={handleRegistrationSubmit}
                   disabled={isProcessingCheckout}
-                  className="w-full py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white font-black text-xs shadow-lg shadow-purple-600/25 transition active:scale-95 flex items-center justify-center gap-2"
+                  className={`w-full py-3.5 rounded-2xl font-black text-xs shadow-lg transition active:scale-95 flex items-center justify-center gap-2 ${
+                    isFreeRegistration
+                      ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-600/30"
+                      : "bg-purple-600 hover:bg-purple-500 text-white shadow-purple-600/25"
+                  } disabled:opacity-60`}
                 >
                   {isProcessingCheckout ? (
                     <>
                       <RefreshCw className="h-4 w-4 animate-spin text-white" />
-                      <span>Menyiapkan Pendaftaran DOKU...</span>
+                      <span>{isFreeRegistration ? "Mendaftarkan Kontingen..." : "Menyiapkan Pendaftaran DOKU..."}</span>
                     </>
                   ) : (
                     <>
                       <UserPlus className="h-4 w-4" />
-                      <span>Daftarkan Kontingen via DOKU Checkout</span>
+                      <span>{isFreeRegistration ? "Daftarkan Kontingen Sekarang (Gratis)" : "Daftarkan Kontingen via DOKU Checkout"}</span>
                     </>
                   )}
                 </button>
@@ -1806,81 +1906,173 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
         )}
 
         {/* --------------------------------------------------------------------- */}
-        {/* TAB 6: JUKNIS & INFORMASI */}
+        {/* TAB 6: PORTAL PELATIH & PEMBERKASAN KONTINGEN */}
         {/* --------------------------------------------------------------------- */}
-        {activeTab === "info" && (
+        {(activeTab === "coach" || activeTab === "info") && (
           <div className="max-w-4xl mx-auto space-y-6">
-            <div className="p-6 sm:p-8 rounded-3xl border border-white/10 bg-white/5 space-y-5">
-              <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                <FileText className="h-6 w-6 text-amber-400" />
-                <span>Petunjuk Teknis (Juknis) &amp; Berkas Lomba</span>
-              </h2>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Unduh berkas resmi pelaksanaan lomba, formulir biodata pasukan, dan format surat rekomendasi sekolah resmi.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
-                <div className="p-4 rounded-2xl border border-white/10 bg-black/40 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">📄</span>
-                    <div>
-                      <div className="font-bold text-xs text-white">Juknis Lengkap LKBB 2026</div>
-                      <div className="text-[10px] text-slate-400">PDF • 2.4 MB</div>
-                    </div>
+            {/* Header Banner */}
+            <div className="p-6 sm:p-8 rounded-3xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-black/40 to-black/60 space-y-4 shadow-xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-400/30">
+                    <GraduationCap className="h-3.5 w-3.5" />
+                    <span>Portal Pelatih &amp; Official Pasukan</span>
                   </div>
-                  <button
-                    onClick={() => alert("Mengunduh Juknis Resmi...")}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"
-                  >
-                    Unduh
-                  </button>
+                  <h2 className="text-2xl sm:text-3xl font-black text-white font-serif">
+                    Pusat Juknis &amp; Pemberkasan Kontingen
+                  </h2>
+                  <p className="text-xs text-slate-300 max-w-xl leading-relaxed">
+                    Unduh petunjuk teknis pelaksanaan lomba resmi, surat undangan delegasi sekolah, kelengkapan berkas biodata 16 personel, serta layanan pendampingan pelatih.
+                  </p>
                 </div>
 
-                <div className="p-4 rounded-2xl border border-white/10 bg-black/40 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">📋</span>
-                    <div>
-                      <div className="font-bold text-xs text-white">Form Biodata 16 Personel Pasukan</div>
-                      <div className="text-[10px] text-slate-400">DOCX • 1.1 MB</div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => alert("Mengunduh Formulir Pasukan...")}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"
+                <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
+                  <a
+                    href="https://wa.me/6281584682345?text=Halo%20Panitia%20LKBB%20Baravos,%20saya%20Pelatih/Official%20ingin%20konsultasi%20seputar%20Juknis%20dan%20Pemberkasan"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-2 shadow-lg shadow-emerald-600/30 transition hover:scale-105 active:scale-95"
                   >
-                    Unduh
-                  </button>
+                    <MessageCircle className="h-4 w-4" />
+                    <span>Hotline Pelatih WA</span>
+                  </a>
+                  <Link
+                    href="/pelatih"
+                    target="_blank"
+                    className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Bilik Pelatih Privat</span>
+                  </Link>
                 </div>
               </div>
             </div>
 
-            {/* Bobot Pos Penjurian LKBB */}
+            {/* Dokumen Resmi (PDF Langsung Unduh / Buka) */}
             <div className="p-6 sm:p-8 rounded-3xl border border-white/10 bg-white/5 space-y-4">
-              <h3 className="text-lg font-black text-white flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-purple-400" />
-                <span>Standar Pembobotan Pos Penjurian LKBB</span>
+              <h3 className="text-lg font-black text-white flex items-center gap-2 font-serif">
+                <FileText className="h-5 w-5 text-amber-400" />
+                <span>Dokumen Resmi LKBB Baravos</span>
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 text-center">
-                  <div className="text-2xl font-black font-mono text-cyan-400">35%</div>
-                  <div className="text-xs font-bold text-white mt-1">Pos 1: PBB Murni</div>
-                  <div className="text-[10px] text-slate-400">Dasar &amp; Langkah</div>
+              <p className="text-xs text-slate-300">
+                Silakan unduh atau buka berkas PDF resmi berikut untuk dipelajari pelatih dan diajukan kepada pimpinan sekolah:
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                {/* Juknis Resmi */}
+                <div className="p-5 rounded-2xl border border-white/10 bg-black/40 flex flex-col justify-between space-y-4 hover:border-amber-500/40 transition">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-3xl">📄</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-black uppercase">
+                        Resmi • Terverifikasi
+                      </span>
+                    </div>
+                    <div>
+                      <h4 className="font-black text-sm text-white">Petunjuk Teknis (Juknis) Resmi LKBB 2026</h4>
+                      <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                        Memuat materi teknis PBB murni, variasi &amp; formasi, komandan pleton, ukuran arena 18x12m, pembagian waktu tampil (8 menit), dan tata tertib lomba.
+                      </p>
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-400">PDF • 864 KB • Terbit Resmi</div>
+                  </div>
+
+                  <a
+                    href="/api/files/1794245405040_juknis_lkbb_baravos_2026__2__compressed.pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition flex items-center justify-center gap-2 shadow-md shadow-amber-500/20"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Buka / Unduh Juknis Resmi (PDF)</span>
+                  </a>
                 </div>
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 text-center">
-                  <div className="text-2xl font-black font-mono text-cyan-400">30%</div>
-                  <div className="text-xs font-bold text-white mt-1">Pos 2: Variasi Formasi</div>
-                  <div className="text-[10px] text-slate-400">Kreativitas &amp; Tingkat Kesulitan</div>
+
+                {/* Surat Undangan Resmi Delegasi Sekolah */}
+                <div className="p-5 rounded-2xl border border-white/10 bg-black/40 flex flex-col justify-between space-y-4 hover:border-cyan-500/40 transition">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-3xl">📨</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 font-black uppercase">
+                        Resmi • Berstempel
+                      </span>
+                    </div>
+                    <div>
+                      <h4 className="font-black text-sm text-white">Surat Undangan Delegasi Sekolah</h4>
+                      <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                        Surat permohonan delegasi resmi dari panitia pelaksana untuk diajukan kepada Kepala Sekolah, Pembina Paskibra, dan Dinas Pendidikan terkait.
+                      </p>
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-400">PDF • 1.1 MB • Terbit Resmi</div>
+                  </div>
+
+                  <a
+                    href="/api/files/1793313764024_surat_undangan_lkbb_baravos.pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs transition flex items-center justify-center gap-2 shadow-md shadow-cyan-500/20"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Buka / Unduh Surat Undangan (PDF)</span>
+                  </a>
                 </div>
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 text-center">
-                  <div className="text-2xl font-black font-mono text-cyan-400">20%</div>
-                  <div className="text-xs font-bold text-white mt-1">Pos 3: Komandan / Danton</div>
-                  <div className="text-[10px] text-slate-400">Vokal &amp; Penguasaan Lapangan</div>
+              </div>
+            </div>
+
+            {/* Checklist Pemberkasan Kontingen */}
+            <div className="p-6 sm:p-8 rounded-3xl border border-white/10 bg-white/5 space-y-4">
+              <h3 className="text-lg font-black text-white flex items-center gap-2 font-serif">
+                <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                <span>Format Berkas &amp; Persyaratan Kontingen</span>
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Kelengkapan administrasi pasukan disiapkan oleh pelatih / official dan diserahkan dalam map biola saat Technical Meeting (TM) atau registrasi ulang hari-H:
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                  <div className="text-amber-400 font-bold text-xs flex items-center gap-1.5">
+                    <span>1. Biodata 16 Personel</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Daftar nama 1 Komandan Peleton (Danton), 15 Personel Inti, 1 Cadangan, dan 2 Pelatih/Official pendamping, dilengkapi pas foto 3x4 berseragam.
+                  </p>
                 </div>
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 text-center">
-                  <div className="text-2xl font-black font-mono text-cyan-400">15%</div>
-                  <div className="text-xs font-bold text-white mt-1">Pos 4: Kostum</div>
-                  <div className="text-[10px] text-slate-400">Kerapihan &amp; Keserasian</div>
+
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                  <div className="text-cyan-400 font-bold text-xs flex items-center gap-1.5">
+                    <span>2. Surat Izin / Rekomendasi</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Surat tugas atau rekomendasi resmi bertanda tangan Kepala Sekolah dan berstempel basah dari institusi sekolah yang bersangkutan.
+                  </p>
                 </div>
+
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                  <div className="text-emerald-400 font-bold text-xs flex items-center gap-1.5">
+                    <span>3. Kartu Pelajar / NISN</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Fotokopi kartu pelajar atau surat keterangan siswa aktif yang menyatakan seluruh personel merupakan peserta didik aktif sekolah tersebut.
+                  </p>
+                </div>
+              </div>
+
+              {/* Alur Pemberkasan Strip */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-purple-950/40 via-black/40 to-black/40 border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-2">
+                <div className="space-y-0.5">
+                  <div className="font-black text-xs text-purple-300">Butuh Template Berkas / Konsultasi Langsung?</div>
+                  <div className="text-[11px] text-slate-300">Tim Liaison Officer (LO) Pelatih siap membantu kelengkapan administrasi pasukan Anda.</div>
+                </div>
+                <a
+                  href="https://wa.me/6281584682345?text=Halo%20LO%20Pelatih%20LKBB%20Baravos,%20saya%20ingin%20meminta%20format%20berkas%20biodata%20pasukan%20dan%20surat%20rekomendasi."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shrink-0 transition flex items-center gap-2"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>Chat LO Pelatih</span>
+                </a>
               </div>
             </div>
           </div>
@@ -1893,13 +2085,14 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
       <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#071333]/95 backdrop-blur-xl border-t border-white/10 py-2.5 pb-safe px-2 flex items-center justify-around shadow-2xl">
         {[
           { id: "home", label: "Beranda", icon: Home },
-          { id: "vote", label: "Vote", icon: Vote, badge: "LIVE" },
+          { id: "vote", label: "Vote", icon: Vote, badge: eventData?.status === "FINISHED" ? undefined : "LIVE" },
           { id: "tickets", label: "Tiket", icon: Ticket },
           { id: "register", label: "Daftar", icon: UserPlus },
           { id: "leaderboard", label: "Juara", icon: Trophy },
+          { id: "coach", label: "Pelatih", icon: GraduationCap },
         ].map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id;
+          const isActive = activeTab === item.id || (item.id === "coach" && activeTab === "info");
           return (
             <button
               key={item.id}
