@@ -17,6 +17,22 @@ export interface RegistrationCategoryQuota {
   quotaRemaining: number;
 }
 
+export interface ManualLeaderboardEntry {
+  id: string;
+  rank: number;
+  awardTitle: string; // e.g. "Juara Utama 1", "Juara Utama 2", "Best Danton", "Juara Favorit"
+  teamName: string; // e.g. "Pasukan Paskibra Samudra"
+  school: string; // e.g. "SMAN 1 Jakarta"
+  level?: string; // "SD" | "SMP" | "SMA" | "UMUM"
+  category?: string; // "Tingkat SMP/MTs"
+  score?: number; // e.g. 1895.50
+  totalScore?: number; // alias
+  note?: string; // e.g. "Waktu Arena: 09:42"
+  timeRecord?: string; // alias
+  notes?: string;
+  isPublished?: boolean;
+}
+
 export interface LKBBTeamScore {
   id: string;
   number: string;
@@ -75,6 +91,7 @@ export interface UnifiedEvent {
   id: string;
   slug: string;
   title: string;
+  subtitle?: string;
   organizer: string;
   category: string;
   themePreset?: EventThemePreset;
@@ -120,8 +137,19 @@ export interface UnifiedEvent {
   lkbbTeams?: LKBBTeamScore[];
   updatedAt?: number;
 
-  // Maskot Resmi Event
+  // Maskot Resmi Event & Logo
   mascotUrl?: string;
+  logoUrl?: string;
+
+  // Tema Kustom CETAS Universe: Musik, Karakter Maskot, Warna, Font & Semesta Event
+  worldTheme?: "DEMAK_KINGDOM" | "ROYAL_EMPIRE" | "NAUTICAL_ARMADA" | "CYBER_ARENA" | "MILITARY_PASKIBRA" | "FESTIVAL_SUNSET" | string;
+  bgmUrl?: string;
+  bgmTitle?: string;
+  fontFamily?: "SANS" | "SPORT" | "SERIF" | "MONO" | string;
+  customPrimaryColor?: string;
+
+  // Leaderboard Juara Manual (Di-update manual oleh Admin)
+  manualLeaderboard?: ManualLeaderboardEntry[];
 }
 
 export interface MascotOption {

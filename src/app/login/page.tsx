@@ -16,14 +16,6 @@ function LoginForm() {
     next = "/admin";
   }
 
-  const isJudgePath = next === "/judge" || next.startsWith("/judge/");
-  const isTimerPath = next === "/timer" || next.startsWith("/timer/");
-  const isRekapPath =
-    next === "/penentuan-juara" ||
-    next.startsWith("/penentuan-juara/") ||
-    next === "/rekap" ||
-    next.startsWith("/rekap/");
-
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
@@ -168,33 +160,8 @@ function LoginForm() {
         } catch {}
       }
 
-      // Aturan Target Routing Berdasarkan Role:
-      let targetUrl = "/admin";
-
-      if (role === "SCANNER_STAFF") {
-        targetUrl = "/scanner";
-      } else if (role === "JUDGE") {
-        targetUrl = "/judge";
-      } else if (role === "TIMER") {
-        targetUrl = "/timer";
-      } else if (role === "STAFF_REKAP") {
-        targetUrl = "/penentuan-juara";
-      } else if (role === "PROD_ADMIN") {
-        targetUrl = "/admin?tab=PRODUCTION";
-      } else if (role === "FINANCE_ADMIN") {
-        targetUrl = "/admin?tab=FINANCES";
-      } else if (role === "EVENT_ADMIN" || role === "PANITIA") {
-        targetUrl = "/admin?tab=EVENTS";
-      } else if (role === "ORGANIZER") {
-        targetUrl = "/admin?tab=EVENTS";
-      } else if (role === "USER") {
-        targetUrl = "/events";
-      } else if (requestedNext && requestedNext !== "/login" && requestedNext !== "/judge") {
-        targetUrl = requestedNext;
-      } else {
-        targetUrl = "/admin";
-      }
-
+      // Aturan Target Routing:
+      let targetUrl = requestedNext && requestedNext.startsWith("/") ? requestedNext : "/admin";
       window.location.assign(targetUrl);
     } catch (err: any) {
       console.error("LOGIN ERROR:", err);
@@ -217,13 +184,7 @@ function LoginForm() {
                 Sistem Autentikasi Terproteksi
               </span>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
-                {isJudgePath
-                  ? "Login Dewan Juri"
-                  : isTimerPath
-                  ? "Login Petugas Timer"
-                  : isRekapPath
-                  ? "Login Rekap & Penentuan Juara"
-                  : "Sistem Penilaian Resmi Cetas Score"}
+                Portal Manajemen Resmi CETAS
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
                 Masukkan kredensial akun terdaftar. Sistem dilindungi autentikasi terenkripsi dan otorisasi role (RBAC).
@@ -307,20 +268,13 @@ function LoginForm() {
           </form>
 
           {/* Navigasi Balik ke Portal Utama */}
-          <div className="max-w-md mx-auto pt-2 flex items-center justify-between text-xs">
+          <div className="max-w-md mx-auto pt-2 flex items-center justify-center text-xs">
             <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 font-bold text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-orange-400 transition"
+              href="/"
+              className="inline-flex items-center gap-1.5 font-bold text-slate-600 dark:text-slate-400 hover:text-cyan-500 transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Portal Master Event</span>
-            </Link>
-
-            <Link
-              href="/score"
-              className="font-bold text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-orange-400 transition"
-            >
-              Beranda Score →
+              <span>Kembali ke Beranda Utama</span>
             </Link>
           </div>
 
@@ -328,7 +282,7 @@ function LoginForm() {
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Proteksi Keamanan Aktif • Autentikasi Dewan Juri, Timer, Rekap &amp; Admin.
+              Proteksi Keamanan Aktif • Portal Resmi Super Admin CETAS
             </span>
           </div>
         </div>

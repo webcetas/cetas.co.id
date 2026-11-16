@@ -5,11 +5,15 @@ export interface VoteCandidate {
   eventId?: string;
   categoryId: string;
   candidateNumber: string; // e.g. "01", "02"
+  number?: string; // alias
   name: string;
   institution: string; // e.g. SDN 1 Jakarta, SMPN 1 Jakarta, SMAN 3 Bandung
+  school?: string; // alias
   photoUrl: string;
+  photo?: string; // alias
   tagline: string;
   totalVotes: number;
+  pricePerVote?: number;
 }
 
 export interface VoteCategory {

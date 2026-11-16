@@ -33,6 +33,7 @@ import {
   MapPin,
   ExternalLink,
   Sliders,
+  Globe,
   Package,
   School,
   GraduationCap,
@@ -57,7 +58,7 @@ import {
   Download,
 } from "lucide-react";
 import { FileUpload } from "@/components/ui/file-upload";
-import { EVENT_THEME_PRESETS, getEventTheme, EventThemePreset } from "@/lib/event-theme";
+import { EVENT_THEME_PRESETS, getEventTheme, EventThemePreset, CETAS_BGM_PRESETS } from "@/lib/event-theme";
 import { formatRupiah, formatDateTime } from "@/lib/utils";
 import {
   AdminUser,
@@ -88,6 +89,7 @@ import {
   EventPrerequisiteRule,
   getEffectiveOfficialDocuments,
   getEffectivePrerequisiteRules,
+  ManualLeaderboardEntry,
 } from "@/lib/events-unified-data";
 import {
   INITIAL_UNIFIED_PRODUCTS,
@@ -109,6 +111,7 @@ import {
   getStoredEventVotings,
   saveStoredEventVotings,
 } from "@/lib/vote-unified-data";
+import { EventWorldThemeId, EVENT_WORLD_THEMES } from "@/lib/event-world-themes";
 
 interface Submission {
   id: string;
@@ -338,6 +341,11 @@ export default function AdminDashboardPage() {
   const [championCertUrl, setChampionCertUrl] = useState("");
   const [isSavingChampionCert, setIsSavingChampionCert] = useState(false);
 
+  // Manual Leaderboard State (Admin Manual Entry per Event)
+  const [manualLeaderboardEntries, setManualLeaderboardEntries] = useState<ManualLeaderboardEntry[]>([]);
+  const [leaderboardFilterCategory, setLeaderboardFilterCategory] = useState<string>("ALL");
+  const [isSavingLeaderboard, setIsSavingLeaderboard] = useState(false);
+
   // Admin Squad Members (16 Personel) State
   const [adminSquadAttendee, setAdminSquadAttendee] = useState<RegisteredAttendee | null>(null);
   const [adminSquadForm, setAdminSquadForm] = useState<SquadMemberItem[]>([]);
@@ -382,9 +390,11 @@ export default function AdminDashboardPage() {
   const [customCategoryText, setCustomCategoryText] = useState("");
   const [eventForm, setEventForm] = useState({
     title: "",
+    slug: "",
     organizer: "",
     category: "Kompetisi & LKBB",
     themePreset: "FLAME" as EventThemePreset,
+    worldTheme: "NAUTICAL_ARMADA" as EventWorldThemeId,
     date: "",
     time: "09:00 - 17:00 WIB",
     location: "",
@@ -403,6 +413,10 @@ export default function AdminDashboardPage() {
     minDownPaymentAmount: 0,
     registrationQuota: 100,
     facilitiesText: "Sertifikat Digital, E-Badge Gate Pass, Snack",
+    bgmUrl: "",
+    bgmTitle: "",
+    fontFamily: "Inter, sans-serif",
+    customPrimaryColor: "",
   });
   const [eventTiers, setEventTiers] = useState<UnifiedTicketTier[]>([
     {
@@ -537,9 +551,11 @@ export default function AdminDashboardPage() {
     setEventRegCategories(initialRegCats);
     setEventForm({
       title: ev.title,
+      slug: ev.slug || ev.id,
       organizer: ev.organizer,
       category: ev.category,
       themePreset: ev.themePreset || "EMERALD",
+      worldTheme: (ev.worldTheme as EventWorldThemeId) || "NAUTICAL_ARMADA",
       date: ev.date,
       time: ev.time,
       location: ev.location,
@@ -558,7 +574,12 @@ export default function AdminDashboardPage() {
       minDownPaymentAmount: ev.minDownPaymentAmount || (ev.price ? Math.round(ev.price / 2) : 0),
       registrationQuota: initialRegCats.reduce((s, c) => s + c.quotaTotal, 0) || ev.quotaTotal || 100,
       facilitiesText: (ev.facilities || []).join(", "),
+      bgmUrl: ev.bgmUrl || "",
+      bgmTitle: ev.bgmTitle || "",
+      fontFamily: ev.fontFamily || "Inter, sans-serif",
+      customPrimaryColor: ev.customPrimaryColor || "",
     });
+    setManualLeaderboardEntries(ev.manualLeaderboard || []);
   };
 
   // Initial Data Fetching
@@ -927,9 +948,11 @@ export default function AdminDashboardPage() {
     setCustomCategoryText("");
     setEventForm({
       title: "",
+      slug: "",
       organizer: "Cetas Official",
       category: "Kompetisi & LKBB",
       themePreset: "FLAME" as EventThemePreset,
+      worldTheme: "NAUTICAL_ARMADA" as EventWorldThemeId,
       date: new Date().toISOString().split("T")[0],
       time: "09:00 - 17:00 WIB",
       location: "Jakarta Convention Center",
@@ -948,6 +971,10 @@ export default function AdminDashboardPage() {
       minDownPaymentAmount: 0,
       registrationQuota: 100,
       facilitiesText: "Sertifikat Digital Resmi, E-Badge Pass QR, Snack",
+      bgmUrl: "",
+      bgmTitle: "",
+      fontFamily: "Inter, sans-serif",
+      customPrimaryColor: "",
     });
     setEventTiers([
       {
@@ -993,9 +1020,11 @@ export default function AdminDashboardPage() {
     setEventRegCategories(initialRegCats);
     setEventForm({
       title: ev.title,
+      slug: ev.slug || ev.id,
       organizer: ev.organizer,
       category: ev.category,
       themePreset: ev.themePreset || "FLAME",
+      worldTheme: (ev.worldTheme as EventWorldThemeId) || "NAUTICAL_ARMADA",
       date: ev.date,
       time: ev.time,
       location: ev.location,
@@ -1014,6 +1043,10 @@ export default function AdminDashboardPage() {
       minDownPaymentAmount: ev.minDownPaymentAmount || (ev.price ? Math.round(ev.price / 2) : 0),
       registrationQuota: initialRegCats.reduce((s, c) => s + c.quotaTotal, 0) || ev.quotaTotal || 100,
       facilitiesText: (ev.facilities || []).join(", "),
+      bgmUrl: ev.bgmUrl || "",
+      bgmTitle: ev.bgmTitle || "",
+      fontFamily: ev.fontFamily || "Inter, sans-serif",
+      customPrimaryColor: ev.customPrimaryColor || "",
     });
     setIsEventModalOpen(true);
   };
@@ -1145,6 +1178,7 @@ export default function AdminDashboardPage() {
 
     const payload = {
       title: eventForm.title,
+      slug: (eventForm.slug || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "") || (eventForm.title || "").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       organizer: eventForm.organizer,
       category: finalCategory,
       themePreset: eventForm.themePreset,
@@ -1168,6 +1202,12 @@ export default function AdminDashboardPage() {
       allowDownPayment: Boolean(eventForm.allowDownPayment),
       minDownPaymentAmount: Number(eventForm.minDownPaymentAmount) || 0,
       facilities: facilitiesArray,
+      bgmUrl: eventForm.bgmUrl || undefined,
+      bgmTitle: eventForm.bgmTitle || undefined,
+      fontFamily: eventForm.fontFamily || "Inter, sans-serif",
+      customPrimaryColor: eventForm.customPrimaryColor || undefined,
+      worldTheme: eventForm.worldTheme || "NAUTICAL_ARMADA",
+      manualLeaderboard: manualLeaderboardEntries.length > 0 ? manualLeaderboardEntries : undefined,
       updatedAt: saveTimestamp,
     };
 
@@ -1259,7 +1299,6 @@ export default function AdminDashboardPage() {
       } catch {
         const fallbackEv: UnifiedEvent = {
           id: `ev-${Date.now().toString().slice(-6)}`,
-          slug: payload.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
           ...payload,
         };
         setEventsList((prev) => {
@@ -1502,6 +1541,101 @@ export default function AdminDashboardPage() {
 
   // ---------------- HIERARCHICAL VOTE & EVENT WORKSPACE HANDLERS ----------------
   const selectedEvent = eventsList.find((ev) => ev.id === selectedEventId) || null;
+
+  // Manual Leaderboard Handlers (Admin Input Hasil Juara & Nilai Akhir)
+  const handleAddLeaderboardRow = (customAward?: string) => {
+    const defaultCat =
+      selectedEvent?.registrationCategories?.[0]?.name ||
+      (selectedEvent?.categoryOptions && selectedEvent.categoryOptions[0]) ||
+      "Tingkat SMP/MTs";
+    const nextRank = manualLeaderboardEntries.length + 1;
+    const defaultAward =
+      customAward ||
+      (nextRank === 1
+        ? "Juara Utama 1"
+        : nextRank === 2
+        ? "Juara Utama 2"
+        : nextRank === 3
+        ? "Juara Utama 3"
+        : nextRank === 4
+        ? "Juara Harapan 1"
+        : nextRank === 5
+        ? "Juara Harapan 2"
+        : `Peringkat ${nextRank}`);
+
+    const newRow: ManualLeaderboardEntry = {
+      id: `lead-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      rank: nextRank,
+      awardTitle: defaultAward,
+      teamName: "",
+      school: "",
+      category: defaultCat,
+      totalScore: 0,
+      timeRecord: "",
+      notes: "",
+      isPublished: true,
+    };
+    setManualLeaderboardEntries((prev) => [...prev, newRow]);
+  };
+
+  const handleUpdateLeaderboardRow = (id: string, updates: Partial<ManualLeaderboardEntry>) => {
+    setManualLeaderboardEntries((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...updates } : r))
+    );
+  };
+
+  const handleDeleteLeaderboardRow = (id: string) => {
+    setManualLeaderboardEntries((prev) => {
+      const filtered = prev.filter((r) => r.id !== id);
+      return filtered.map((r, idx) => ({ ...r, rank: idx + 1 }));
+    });
+  };
+
+  const handleMoveLeaderboardRow = (index: number, direction: "UP" | "DOWN") => {
+    setManualLeaderboardEntries((prev) => {
+      const target = direction === "UP" ? index - 1 : index + 1;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const temp = copy[index];
+      copy[index] = copy[target];
+      copy[target] = temp;
+      return copy.map((r, idx) => ({ ...r, rank: idx + 1 }));
+    });
+  };
+
+  const handleSaveManualLeaderboard = async () => {
+    if (!selectedEvent) return;
+    setIsSavingLeaderboard(true);
+    try {
+      const res = await fetch("/api/events", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: selectedEvent.id,
+          manualLeaderboard: manualLeaderboardEntries,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setEventsList((prev) =>
+          prev.map((e) =>
+            e.id === selectedEvent.id
+              ? { ...e, manualLeaderboard: manualLeaderboardEntries }
+              : e
+          )
+        );
+        showSyncToast(
+          `✓ Leaderboard (${manualLeaderboardEntries.length} baris) tersimpan & aktif di publik!`
+        );
+      } else {
+        showSyncToast("Gagal menyimpan: " + (data.message || "Error"));
+      }
+    } catch {
+      showSyncToast("Gagal menyimpan leaderboard");
+    } finally {
+      setIsSavingLeaderboard(false);
+    }
+  };
 
   const handleToggleAttendeePresence = async (id: string) => {
     setAttendees((prev) =>
@@ -3608,7 +3742,7 @@ export default function AdminDashboardPage() {
                       Lingkup Kerja Event Terpadu
                     </h3>
                     <p className="text-xs text-slate-500 mt-1 max-w-2xl leading-relaxed">
-                      Penjurian (<strong>CETAS.SCORE</strong>), <strong>Bilik Voting</strong>, <strong>Tiket & Scanner</strong>, dan <strong>Daftar Peserta</strong> terisolasi secara mandiri pada setiap event. Klik salah satu event di bawah untuk langsung membuka seluruh modul operasionalnya.
+                      <strong>Leaderboard Nilai</strong>, <strong>Bilik Voting</strong>, <strong>Tiket & Scanner</strong>, dan <strong>Daftar Peserta</strong> terisolasi secara mandiri pada setiap event. Klik salah satu event di bawah untuk langsung membuka seluruh modul operasionalnya.
                     </p>
                   </div>
 
@@ -3760,7 +3894,7 @@ export default function AdminDashboardPage() {
                                 }}
                                 className="p-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 text-center border border-purple-100 dark:border-purple-900/50 transition"
                               >
-                                ⚖️ CETAS.SCORE
+                                🏆 Leaderboard Nilai
                               </button>
                               <button
                                 type="button"
@@ -3892,6 +4026,17 @@ export default function AdminDashboardPage() {
 
                   {/* Quick Public Links */}
                   <div className="flex items-center gap-2 flex-wrap">
+                    <a
+                      href={`/e/${selectedEvent.slug || selectedEvent.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/40 text-cyan-900 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 text-xs font-bold hover:bg-cyan-100 transition shadow-sm"
+                    >
+                      <Globe className="h-3.5 w-3.5 text-cyan-600" />
+                      <span>Microsite ({selectedEvent.slug || selectedEvent.id}.cetas.co.id)</span>
+                      <ExternalLink className="h-3 w-3 text-cyan-500" />
+                    </a>
+
                     <Link
                       href={`/vote?eventId=${selectedEvent.id}`}
                       target="_blank"
@@ -3902,12 +4047,12 @@ export default function AdminDashboardPage() {
                     </Link>
 
                     <Link
-                      href={`/score?eventId=${selectedEvent.id}&mode=admin`}
+                      href={`/events/${selectedEvent.id}?tab=leaderboard`}
                       target="_blank"
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-xs font-bold hover:bg-purple-100 transition"
                     >
-                      <ShieldCheck className="h-3.5 w-3.5 text-purple-600" />
-                      CETAS.SCORE Master
+                      <Trophy className="h-3.5 w-3.5 text-purple-600" />
+                      Leaderboard Publik
                     </Link>
 
                     {!isPanitia && (
@@ -3974,8 +4119,8 @@ export default function AdminDashboardPage() {
                             : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
                         }`}
                       >
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        3. Penjurian LKBB (CETAS.SCORE)
+                        <Trophy className="h-3.5 w-3.5" />
+                        3. Leaderboard Nilai ({manualLeaderboardEntries.length} Juara)
                       </button>
 
                       <button
@@ -4112,6 +4257,48 @@ export default function AdminDashboardPage() {
                           }`}
                         />
                       </div>
+                    </div>
+
+                    {/* Subdomain Microsite Slug Configuration */}
+                    <div className="rounded-2xl border border-cyan-500/30 bg-cyan-950/20 p-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <label className="text-xs font-black text-cyan-300 flex items-center gap-1.5">
+                          <Globe className="h-4 w-4 text-cyan-400" />
+                          <span>Subdomain Microsite Resmi CETAS</span>
+                        </label>
+                        <span className="text-[11px] font-mono font-bold text-cyan-400 bg-cyan-900/50 px-2.5 py-0.5 rounded-full border border-cyan-500/30">
+                          https://{eventForm.slug || "slug"}.cetas.co.id
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <input
+                            type="text"
+                            disabled={isPanitia}
+                            value={eventForm.slug}
+                            placeholder="contoh: baravos"
+                            onChange={(e) =>
+                              setEventForm({
+                                ...eventForm,
+                                slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+                              })
+                            }
+                            className="w-full rounded-xl border border-cyan-500/30 bg-slate-900/80 px-4 py-2 text-xs font-mono font-bold text-white placeholder-slate-500"
+                          />
+                        </div>
+                        <a
+                          href={`/e/${eventForm.slug || selectedEventId || "baravos"}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition shadow-md"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>Buka Portal</span>
+                        </a>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-2">
+                        Microsite ini beroperasi secara otonom layaknya website terpisah: memiliki navigasi khusus event, pemutar BGM equalizer, countdown lomba, bilik vote, ticketing, dan leaderboard juara sendiri.
+                      </p>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -4272,6 +4459,161 @@ export default function AdminDashboardPage() {
                         />
                       </div>
                     )}
+
+                    {/* CETAS Universe Theme Customizer: World Universe, BGM Audio & Typography */}
+                    <div className="p-4 sm:p-5 rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-purple-950/20 space-y-4">
+                      <div className="flex items-center justify-between pb-2 border-b border-purple-100 dark:border-purple-800/40">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">🌌</span>
+                          <div>
+                            <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                              Tema Dunia &amp; Audio Pengiring (CETAS Universe Engine)
+                            </h4>
+                            <p className="text-[11px] text-slate-500">
+                              Ubah total atmosfer microsite event: opening preloader, Cakra Surya 3D/radar berputar, dan audio BGM.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-gradient-to-r from-red-600 via-amber-500 to-purple-600 text-white shadow-sm">
+                          Dunia Mandiri CETAS
+                        </span>
+                      </div>
+
+                      {/* Selector Tema Dunia (World Universe) */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                          Pilih Tema Dunia (Atmosfer Visual &amp; Centerpiece 3D):
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          {Object.values(EVENT_WORLD_THEMES).map((wTheme) => {
+                            const isSelected = (eventForm.worldTheme || "NAUTICAL_ARMADA") === wTheme.id;
+                            return (
+                              <button
+                                key={wTheme.id}
+                                type="button"
+                                disabled={isPanitia}
+                                onClick={() => {
+                                  setEventForm({
+                                    ...eventForm,
+                                    worldTheme: wTheme.id,
+                                    bgmUrl: eventForm.bgmUrl || wTheme.defaultBgmUrl,
+                                    bgmTitle: eventForm.bgmTitle || wTheme.defaultBgmTitle,
+                                  });
+                                }}
+                                className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between ${
+                                  isSelected
+                                    ? "border-purple-500 bg-purple-100/90 dark:bg-purple-950/80 shadow-md ring-2 ring-purple-500/30"
+                                    : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-purple-300"
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex items-center justify-between mb-1.5">
+                                    <span className="text-xl">{wTheme.openingIcon}</span>
+                                    {isSelected && (
+                                      <span className="text-[9px] font-black uppercase text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full bg-purple-200 dark:bg-purple-900/60">
+                                        ✓ Aktif
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs font-black text-slate-900 dark:text-white leading-tight">
+                                    {wTheme.name}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                                    {wTheme.tagline}
+                                  </div>
+                                </div>
+                                <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[9px] font-bold text-purple-600 dark:text-purple-400 flex items-center gap-1">
+                                  <span>⚙️</span>
+                                  <span>{wTheme.centerpieceType === "HELM_COMPASS" ? "Roda Kemudi Emas 3D" : wTheme.centerpieceType}</span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            Judul Musik BGM
+                          </label>
+                          <input
+                            type="text"
+                            disabled={isPanitia}
+                            value={eventForm.bgmTitle || ""}
+                            onChange={(e) => setEventForm({ ...eventForm, bgmTitle: e.target.value })}
+                            placeholder="Contoh: Spirit of Champions"
+                            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            Font Tipografi Event
+                          </label>
+                          <select
+                            disabled={isPanitia}
+                            value={eventForm.fontFamily || "Inter, sans-serif"}
+                            onChange={(e) => setEventForm({ ...eventForm, fontFamily: e.target.value })}
+                            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                          >
+                            <option value="Inter, sans-serif">Modern Clean (Inter)</option>
+                            <option value="'Plus Jakarta Sans', sans-serif">Jakarta Sans (Official Modern)</option>
+                            <option value="'Montserrat', sans-serif">Montserrat (Bold &amp; Elegant)</option>
+                            <option value="'Oswald', sans-serif">Oswald (Sporty &amp; LKBB Impact)</option>
+                            <option value="'Space Grotesk', sans-serif">Space Grotesk (Futuristic Tech)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          URL Audio BGM (MP3 / Stream)
+                        </label>
+                        <input
+                          type="text"
+                          disabled={isPanitia}
+                          value={eventForm.bgmUrl || ""}
+                          onChange={(e) => setEventForm({ ...eventForm, bgmUrl: e.target.value })}
+                          placeholder="https://.../music.mp3"
+                          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
+                        />
+                      </div>
+
+                      {/* Preset BGM Buttons */}
+                      <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                        <span className="text-[10px] font-bold text-slate-400 mr-1">Preset Musik Cetas:</span>
+                        {CETAS_BGM_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() =>
+                              setEventForm({
+                                ...eventForm,
+                                bgmUrl: preset.url,
+                                bgmTitle: preset.name,
+                              })
+                            }
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition border ${
+                              eventForm.bgmUrl === preset.url
+                                ? "bg-purple-600 text-white border-purple-600"
+                                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-purple-50"
+                            }`}
+                          >
+                            🎵 {preset.name.split(" ")[0]}
+                          </button>
+                        ))}
+                        {eventForm.bgmUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setEventForm({ ...eventForm, bgmUrl: "", bgmTitle: "" })}
+                            className="px-2 py-1 rounded-lg text-[10px] font-bold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                          >
+                            Hapus Audio
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -5268,388 +5610,385 @@ export default function AdminDashboardPage() {
               )}
 
               {/* ========================================================== */}
-              {/* SUB-TAB 3: PENJURIAN LKBB (CETAS.SCORE) */}
+              {/* SUB-TAB 3: LEADERBOARD NILAI & JUARA (UPDATE MANUAL) */}
               {/* ========================================================== */}
               {eventSubTab === "SCORE" && (
                 <div className="space-y-6">
-                  {/* Hero Header Penjurian LKBB */}
-                  <div className="rounded-3xl border border-purple-200 dark:border-purple-800/80 bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+                  {/* Hero Header Manual Leaderboard */}
+                  <div className="rounded-3xl border border-purple-200 dark:border-purple-800/80 bg-gradient-to-r from-purple-950 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
                     <div className="absolute right-0 top-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
                     <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                       <div className="space-y-2 max-w-2xl">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/30 text-purple-200 text-xs font-bold">
-                          <ShieldCheck className="h-3.5 w-3.5 text-purple-300" />
-                          Penjurian Resmi Standar LKBB: {selectedEvent.title}
+                          <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                          Hasil Akhir &amp; Peringkat Juara: {selectedEvent.title}
                         </div>
-                        <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-                          CETAS.SCORE — Arena & Dewan Juri
+                        <h2 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center gap-2.5">
+                          🏆 Leaderboard Nilai &amp; Juara
                         </h2>
                         <p className="text-xs sm:text-sm text-purple-200/80 leading-relaxed">
-                          Sistem penilaian LKBB terisolasi khusus untuk <strong>{selectedEvent.title}</strong>. Terkoneksi dengan 4 Pos Juri, Official Timer arena, Videotron display panggung, dan rekapitulasi nilai instan.
+                          Input dan kelola peringkat juara serta nilai akhir lomba secara manual. Hasil ini langsung dipublikasikan secara real-time pada halaman event publik di tab <strong>Klasemen Nilai &amp; Juara</strong>.
                         </p>
                       </div>
 
-                      <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
-                        <Link
-                          href="/admin/dashboard"
-                          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-lg shadow-amber-500/25 transition active:scale-95"
+                      <div className="flex flex-wrap sm:flex-nowrap gap-2.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleAddLeaderboardRow()}
+                          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-lg shadow-amber-500/25 transition active:scale-95"
                         >
-                          <Sliders className="h-4 w-4" />
-                          Admin Scoring & Setup →
-                        </Link>
-                        <Link
-                          href="/admin/judges"
-                          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow-lg shadow-purple-600/25 transition active:scale-95"
+                          <PlusCircle className="h-4 w-4" />
+                          Tambah Juara
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingLeaderboard}
+                          onClick={handleSaveManualLeaderboard}
+                          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow-lg shadow-purple-600/25 transition active:scale-95 disabled:opacity-50"
                         >
-                          <ShieldCheck className="h-4 w-4" />
-                          Penugasan Juri & PIN →
-                        </Link>
+                          <Save className="h-4 w-4" />
+                          {isSavingLeaderboard ? "Menyimpan..." : "Simpan & Publikasikan"}
+                        </button>
                         <Link
-                          href="/score"
-                          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs transition active:scale-95"
+                          href={`/events/${selectedEvent.id}?tab=leaderboard`}
+                          target="_blank"
+                          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs transition active:scale-95"
                         >
                           <ExternalLink className="h-4 w-4" />
-                          Portal Cetas.Score
+                          Lihat Publik
                         </Link>
                       </div>
                     </div>
                   </div>
 
-                  {/* 6 Mode Lapangan Quick Access */}
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider mb-3 flex items-center gap-2">
-                      <Layers className="h-4 w-4 text-purple-600" />
-                      6 Modul Operasional Lapangan CETAS.SCORE
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                      <Link
-                        href="/admin/dashboard"
-                        className="p-4 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-500 transition-all hover:scale-[1.01] flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[10px] font-black">
-                              ADMIN SCORING
-                            </span>
-                            <span className="text-[10px] text-amber-700 dark:text-amber-300 font-mono font-bold">Per-Event</span>
-                          </div>
-                          <h4 className="text-sm font-black text-slate-900 dark:text-white">Event, Kategori & Materi</h4>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                            Pilih event, atur tingkatan, kategori juri, subkategori, rubrik materi, dan nomor undian peserta.
-                          </p>
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-amber-200 dark:border-amber-800/40 text-[11px] font-bold text-amber-700 dark:text-amber-400 flex justify-between">
-                          <span>Buka Dashboard Score</span>
-                          <span>→</span>
-                        </div>
-                      </Link>
-
-                      <Link
-                        href="/admin/judges"
-                        className="p-4 rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/50 dark:bg-purple-950/20 hover:border-purple-500 transition-all hover:scale-[1.01] flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-[10px] font-black">
-                              PENUGASAN JURI
-                            </span>
-                            <span className="text-[10px] text-purple-700 dark:text-purple-300 font-mono font-bold">PIN Login</span>
-                          </div>
-                          <h4 className="text-sm font-black text-slate-900 dark:text-white">Plotting & Bilik Juri</h4>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                            Tugaskan dewan juri per-event dan kategori dengan PIN unik. Juri dapat langsung menilai di Bilik Juri (/judge).
-                          </p>
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-purple-200 dark:border-purple-800/40 text-[11px] font-bold text-purple-700 dark:text-purple-400 flex justify-between">
-                          <span>Atur Penugasan Juri</span>
-                          <span>→</span>
-                        </div>
-                      </Link>
-
-                      <Link
-                        href="/rekap"
-                        className="p-4 rounded-2xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/20 hover:border-blue-500 transition-all hover:scale-[1.01] flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-black">
-                              AUDIT & REKAP
-                            </span>
-                            <span className="text-[10px] text-blue-700 dark:text-blue-300 font-mono font-bold">Realtime</span>
-                          </div>
-                          <h4 className="text-sm font-black text-slate-900 dark:text-white">Rekapitulasi Nilai & Progress</h4>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                            Matriks skor peserta lengkap dengan akumulasi juri, breakdown kategori, pinalti arena, dan status kunci.
-                          </p>
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-blue-200 dark:border-blue-800/40 text-[11px] font-bold text-blue-700 dark:text-blue-400 flex justify-between">
-                          <span>Lihat Rekapitulasi</span>
-                          <span>→</span>
-                        </div>
-                      </Link>
-
-                      <Link
-                        href="/penentuan-juara"
-                        className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-500 transition-all hover:scale-[1.01] flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-[10px] font-black">
-                              JUARA & CETAK
-                            </span>
-                            <span className="text-[10px] text-amber-600 font-bold">F4 Landscape</span>
-                          </div>
-                          <h4 className="text-sm font-black text-slate-900 dark:text-white">Penentuan Juara & Berita Acara</h4>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                            Kalkulasi juara umum/kategori, tie breaker otomatis, dan cetak form berita acara F4 siap TTD dewan juri.
-                          </p>
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] font-bold text-amber-700 dark:text-amber-400 flex justify-between">
-                          <span>Buka Penentuan Juara</span>
-                          <span>→</span>
-                        </div>
-                      </Link>
-
-                      <Link
-                        href="/timer"
-                        className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-rose-500 transition-all hover:scale-[1.01] flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[10px] font-black">
-                              WASIT LAPANGAN
-                            </span>
-                            <span className="text-[10px] text-rose-600 font-bold">Klakson & Timer</span>
-                          </div>
-                          <h4 className="text-sm font-black text-slate-900 dark:text-white">Official Timer Arena</h4>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                            Stopwatch arena LKBB dengan audio chime peringatan waktu dan hitung pinalti border otomatis.
-                          </p>
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] font-bold text-rose-600 dark:text-rose-400 flex justify-between">
-                          <span>Buka Timer Arena</span>
-                          <span>→</span>
-                        </div>
-                      </Link>
-
-                      <Link
-                        href="/display"
-                        className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-emerald-500 transition-all hover:scale-[1.01] flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-black">
-                              LAYAR PANGGUNG
-                            </span>
-                            <span className="text-[10px] text-emerald-600 font-bold">Auto Refresh</span>
-                          </div>
-                          <h4 className="text-sm font-black text-slate-900 dark:text-white">Display Videotron Arena</h4>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                            Layar lebar resolusi tinggi untuk TV hall dan LED Videotron outdoor dengan animasi peringkat live.
-                          </p>
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex justify-between">
-                          <span>Buka Layar Videotron</span>
-                          <span>→</span>
-                        </div>
-                      </Link>
-                    </div>
-                  </div>
-
-                  {/* Ringkasan Konfigurasi Bobot & PIN */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                        <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                          <Sliders className="h-4 w-4 text-purple-600" />
-                          Bobot 4 Pos Penjurian LKBB
-                        </span>
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">100% Pas</span>
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                          <span>Pos 1: PBB Murni (Dasar & Langkah)</span>
-                          <span className="font-mono font-black text-purple-600">35%</span>
-                        </div>
-                        <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                          <span>Pos 2: Variasi & Formasi</span>
-                          <span className="font-mono font-black text-purple-600">30%</span>
-                        </div>
-                        <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                          <span>Pos 3: Komandan / Danton</span>
-                          <span className="font-mono font-black text-purple-600">20%</span>
-                        </div>
-                        <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                          <span>Pos 4: Kostum & Kerapihan</span>
-                          <span className="font-mono font-black text-purple-600">15%</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                        <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                          <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                          Manajemen Akun & PIN Dewan Juri
-                        </span>
-                        <span className="text-[10px] font-mono font-bold text-emerald-600">Terenkripsi SHA-256</span>
-                      </div>
-                      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-2 text-xs">
-                        <div className="font-bold text-slate-800 dark:text-slate-200">
-                          Belum Ada Akun Juri Default (Sistem Bersih)
-                        </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">
-                          Seluruh akun dewan juri, operator, dan pembagian pos penilaian dibuat langsung oleh Super Admin melalui menu <strong>Kelola Dewan Juri</strong>.
-                        </p>
-                        <Link
-                          href="/admin/judges"
-                          className="inline-flex items-center gap-1.5 text-xs font-black text-purple-600 hover:text-purple-700 pt-1"
+                  {/* Toolbar & Quick Award Presets */}
+                  <div className="p-4 sm:p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-500">Filter Tingkat:</span>
+                        <button
+                          type="button"
+                          onClick={() => setLeaderboardFilterCategory("ALL")}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                            leaderboardFilterCategory === "ALL"
+                              ? "bg-purple-600 text-white shadow-sm"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                          }`}
                         >
-                          Buka Panel Kelola Dewan Juri &rarr;
-                        </Link>
+                          Semua ({manualLeaderboardEntries.length})
+                        </button>
+                        {getEffectiveRegistrationCategories(selectedEvent).map((cat) => {
+                          const count = manualLeaderboardEntries.filter(
+                            (r) => (r.category || r.level || "").toLowerCase().trim() === cat.name.toLowerCase().trim()
+                          ).length;
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => setLeaderboardFilterCategory(cat.name)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                                leaderboardFilterCategory === cat.name
+                                  ? "bg-purple-600 text-white shadow-sm"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                              }`}
+                            >
+                              {cat.name} ({count})
+                            </button>
+                          );
+                        })}
                       </div>
+
+                      <div className="text-xs text-slate-500 font-medium">
+                        Total {manualLeaderboardEntries.length} baris juara • {manualLeaderboardEntries.filter((r) => r.isPublished).length} tayang publik
+                      </div>
+                    </div>
+
+                    {/* Quick Award Presets */}
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-bold text-slate-400 mr-1">Tambah Cepat:</span>
+                      {[
+                        "Juara Umum",
+                        "Juara Utama 1",
+                        "Juara Utama 2",
+                        "Juara Utama 3",
+                        "Juara Harapan 1",
+                        "Juara Harapan 2",
+                        "Juara Harapan 3",
+                        "Juara Madya 1",
+                        "Juara Bina 1",
+                        "Danton Terbaik 1",
+                        "PBB Terbaik 1",
+                        "Variasi Formasi Terbaik 1",
+                        "Kostum Terbaik 1",
+                      ].map((presetTitle) => (
+                        <button
+                          key={presetTitle}
+                          type="button"
+                          onClick={() => handleAddLeaderboardRow(presetTitle)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-purple-50 dark:hover:bg-purple-950/60 hover:text-purple-600 dark:hover:text-purple-400 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition border border-slate-200/60 dark:border-slate-700/60"
+                        >
+                          + {presetTitle}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Daftar Peserta & Peringkat Juara Terpisah Per Kategori (Sinkron Otomatis dari Pendaftaran) */}
-                  <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-                      <div>
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 text-[10px] font-black mb-1">
-                          <Medal className="h-3.5 w-3.5 text-purple-600" />
-                          Juara Terpisah Antar Kategori • Sinkron Pendaftaran Online
+                  {/* Leaderboard Table / Cards */}
+                  <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                    {manualLeaderboardEntries.length === 0 ? (
+                      <div className="py-16 text-center px-4">
+                        <div className="w-16 h-16 rounded-3xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center mx-auto mb-4 text-2xl shadow-inner">
+                          🏆
                         </div>
                         <h4 className="text-base font-black text-slate-900 dark:text-white">
-                          Daftar Peserta &amp; Klasemen Juara Per Kategori ({selectedEvent.title})
+                          Belum Ada Data Leaderboard Juara
                         </h4>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          Setiap peserta yang mendaftar online otomatis masuk ke tabel klasemen sesuai kategorinya (SD, SMP, SMA, Purna, dll) dengan penentuan juara yang terpisah per kategori.
+                        <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-5">
+                          Klik tombol &quot;Tambah Juara&quot; di atas untuk memasukkan hasil peringkat akhir juara, total nilai, dan catatan waktu tie-breaker.
                         </p>
+                        <button
+                          type="button"
+                          onClick={() => handleAddLeaderboardRow("Juara Utama 1")}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-purple-600 text-white font-bold text-xs shadow-md shadow-purple-600/20 hover:bg-purple-500 transition"
+                        >
+                          <PlusCircle className="h-4 w-4" />
+                          Tambah Baris Pertama Sekarang
+                        </button>
                       </div>
-                      <Link
-                        href="/register-event"
-                        target="_blank"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-black transition shrink-0"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        Halaman Pendaftaran Peserta
-                      </Link>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                      {getEffectiveRegistrationCategories(selectedEvent).map((cat) => {
-                        const catTeams = [...(selectedEvent.lkbbTeams || [])]
+                    ) : (
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {manualLeaderboardEntries
                           .filter(
-                            (t) =>
-                              (t.categoryName &&
-                                t.categoryName.toLowerCase().trim() === cat.name.toLowerCase().trim()) ||
-                              t.level === cat.code
+                            (r) =>
+                              leaderboardFilterCategory === "ALL" ||
+                              (r.category || r.level || "").toLowerCase().trim() ===
+                                leaderboardFilterCategory.toLowerCase().trim()
                           )
-                          .sort((a, b) => {
-                            const scoreDiff = (b.totalScore || 0) - (a.totalScore || 0);
-                            if (scoreDiff !== 0) return scoreDiff;
-                            return a.number.localeCompare(b.number);
-                          });
+                          .map((row, index) => {
+                            const isTop3 = row.rank <= 3;
+                            return (
+                              <div
+                                key={row.id}
+                                className={`p-4 sm:p-5 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+                                  !row.isPublished
+                                    ? "opacity-60 bg-slate-50/50 dark:bg-slate-800/20"
+                                    : isTop3
+                                    ? "bg-amber-50/30 dark:bg-amber-950/10"
+                                    : "hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                                }`}
+                              >
+                                {/* Left: Rank & Title */}
+                                <div className="flex items-start gap-3 min-w-[280px]">
+                                  <div className="flex flex-col items-center gap-1 shrink-0 pt-1">
+                                    <span
+                                      className={`w-9 h-9 rounded-2xl flex items-center justify-center font-black text-xs ${
+                                        row.rank === 1
+                                          ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30"
+                                          : row.rank === 2
+                                          ? "bg-slate-300 text-slate-900 shadow-md"
+                                          : row.rank === 3
+                                          ? "bg-amber-700 text-white shadow-md"
+                                          : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                                      }`}
+                                    >
+                                      #{row.rank}
+                                    </span>
+                                  </div>
 
-                        return (
-                          <div
-                            key={cat.id}
-                            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 flex flex-col justify-between space-y-3"
-                          >
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/70 pb-2.5">
-                                <div>
-                                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300">
-                                    Juara Terpisah • {cat.code}
-                                  </span>
-                                  <h5 className="text-sm font-black text-slate-900 dark:text-white mt-1">
-                                    {cat.name}
-                                  </h5>
+                                  <div className="space-y-1.5 flex-1 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="text"
+                                        value={row.awardTitle}
+                                        onChange={(e) =>
+                                          handleUpdateLeaderboardRow(row.id, {
+                                            awardTitle: e.target.value,
+                                          })
+                                        }
+                                        placeholder="Judul Juara (e.g. Juara Utama 1)"
+                                        className="font-black text-sm px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white w-full max-w-xs focus:ring-2 focus:ring-purple-500"
+                                      />
+                                    </div>
+
+                                    {/* Auto-fill from attendee dropdown */}
+                                    {currentEventAttendees.length > 0 && (
+                                      <select
+                                        onChange={(e) => {
+                                          const att = currentEventAttendees.find(
+                                            (a) => a.id === e.target.value
+                                          );
+                                          if (att) {
+                                            handleUpdateLeaderboardRow(row.id, {
+                                              teamName: att.fullName || att.institution,
+                                              school: att.institution || "",
+                                              category: att.category || row.category,
+                                            });
+                                          }
+                                        }}
+                                        defaultValue=""
+                                        className="text-[10px] text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-lg px-2 py-0.5 max-w-xs"
+                                      >
+                                        <option value="" disabled>
+                                          ⚡ Isi otomatis dari pendaftar ({currentEventAttendees.length})...
+                                        </option>
+                                        {currentEventAttendees.map((att) => (
+                                          <option key={att.id} value={att.id}>
+                                            {att.fullName} ({att.institution})
+                                          </option>
+                                        ))}
+                                      </select>
+                                    )}
+                                  </div>
                                 </div>
-                                <div className="text-right">
-                                  <span className="text-[10px] font-bold text-slate-400 block">
-                                    Sisa Kuota
-                                  </span>
-                                  <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
-                                    {cat.quotaRemaining}/{cat.quotaTotal}
-                                  </span>
+
+                                {/* Center: Team, School, Category */}
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 mb-0.5">
+                                      Nama Tim / Pleton:
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={row.teamName}
+                                      onChange={(e) =>
+                                        handleUpdateLeaderboardRow(row.id, {
+                                          teamName: e.target.value,
+                                        })
+                                      }
+                                      placeholder="Nama Regu / Pasukan"
+                                      className="w-full text-xs font-bold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 mb-0.5">
+                                      Sekolah / Kontingen:
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={row.school}
+                                      onChange={(e) =>
+                                        handleUpdateLeaderboardRow(row.id, {
+                                          school: e.target.value,
+                                        })
+                                      }
+                                      placeholder="Asal Sekolah / Pangkalan"
+                                      className="w-full text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 mb-0.5">
+                                      Tingkat / Kategori:
+                                    </label>
+                                    <select
+                                      value={row.category || row.level || ""}
+                                      onChange={(e) =>
+                                        handleUpdateLeaderboardRow(row.id, {
+                                          category: e.target.value,
+                                          level: e.target.value,
+                                        })
+                                      }
+                                      className="w-full text-xs font-bold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                                    >
+                                      {getEffectiveRegistrationCategories(selectedEvent).map((cat) => (
+                                        <option key={cat.id} value={cat.name}>
+                                          {cat.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                </div>
+
+                                {/* Right: Total Score, Notes/Time, & Action Buttons */}
+                                <div className="flex items-center gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 mb-0.5">
+                                      Nilai Akhir:
+                                    </label>
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      value={row.totalScore}
+                                      onChange={(e) =>
+                                        handleUpdateLeaderboardRow(row.id, {
+                                          totalScore: parseFloat(e.target.value) || 0,
+                                        })
+                                      }
+                                      className="w-24 text-sm font-black font-mono text-emerald-600 dark:text-emerald-400 px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-right"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 mb-0.5">
+                                      Waktu / Tie-break:
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={row.timeRecord || ""}
+                                      onChange={(e) =>
+                                        handleUpdateLeaderboardRow(row.id, {
+                                          timeRecord: e.target.value,
+                                        })
+                                      }
+                                      placeholder="08:42"
+                                      className="w-20 text-xs font-mono px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-center"
+                                    />
+                                  </div>
+
+                                  {/* Publish toggle */}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleUpdateLeaderboardRow(row.id, {
+                                        isPublished: !row.isPublished,
+                                      })
+                                    }
+                                    title={row.isPublished ? "Tayang (Klik sembunyikan)" : "Draft (Klik tayangkan)"}
+                                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black transition ${
+                                      row.isPublished
+                                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                                        : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                                    }`}
+                                  >
+                                    {row.isPublished ? "🟢 Tayang" : "⚪ Draft"}
+                                  </button>
+
+                                  {/* Reorder Up/Down */}
+                                  <div className="flex flex-col gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={index === 0}
+                                      onClick={() => handleMoveLeaderboardRow(index, "UP")}
+                                      className="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-30 text-[10px]"
+                                    >
+                                      ▲
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={index === manualLeaderboardEntries.length - 1}
+                                      onClick={() => handleMoveLeaderboardRow(index, "DOWN")}
+                                      className="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-30 text-[10px]"
+                                    >
+                                      ▼
+                                    </button>
+                                  </div>
+
+                                  {/* Delete */}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteLeaderboardRow(row.id)}
+                                    className="p-2 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                                    title="Hapus baris juara"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
                                 </div>
                               </div>
-
-                              {catTeams.length > 0 ? (
-                                <div className="space-y-2">
-                                  {catTeams.map((team, idx) => {
-                                    const finalScore =
-                                      team.totalScore ??
-                                      team.pbbMurni + team.variasiFormasi + team.danton + team.kostum - team.penalty;
-                                    const rankBadge =
-                                      idx === 0
-                                        ? "🥇 Juara 1"
-                                        : idx === 1
-                                        ? "🥈 Juara 2"
-                                        : idx === 2
-                                        ? "🥉 Juara 3"
-                                        : `#${idx + 1}`;
-                                    return (
-                                      <div
-                                        key={team.id}
-                                        className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
-                                          idx === 0 && finalScore > 0
-                                            ? "bg-amber-50/80 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800"
-                                            : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800"
-                                        }`}
-                                      >
-                                        <div className="min-w-0">
-                                          <div className="flex items-center gap-1.5">
-                                            <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-                                              #{team.number}
-                                            </span>
-                                            <span className="text-[10px] font-black text-purple-600 dark:text-purple-400">
-                                              {rankBadge}
-                                            </span>
-                                          </div>
-                                          <div className="font-bold text-slate-900 dark:text-white truncate mt-0.5">
-                                            {team.teamName}
-                                          </div>
-                                          <div className="text-[10px] text-slate-500 truncate">
-                                            {team.school}
-                                          </div>
-                                        </div>
-                                        <div className="text-right shrink-0">
-                                          <div className="font-mono text-xs font-black text-emerald-600 dark:text-emerald-400">
-                                            {finalScore} Poin
-                                          </div>
-                                          <span className="text-[9px] font-bold text-slate-400">
-                                            {team.status === "TERVERIFIKASI"
-                                              ? "Terverifikasi"
-                                              : "Menunggu Nilai"}
-                                          </span>
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              ) : (
-                                <div className="py-6 text-center text-[11px] text-slate-400 italic">
-                                  Belum ada peserta terdaftar di {cat.name}.
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-[10px] text-slate-500 font-bold">
-                              <span>Terdaftar: {catTeams.length} Peserta</span>
-                              <Link
-                                href="/admin/participants"
-                                className="text-purple-600 hover:underline font-black"
-                              >
-                                Kelola di Score &rarr;
-                              </Link>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                            );
+                          })}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -8222,6 +8561,124 @@ export default function AdminDashboardPage() {
                         </div>
                       );
                     })}
+                  </div>
+
+                  {/* Kustomisasi Tema Dunia, Audio BGM & Font (CETAS Universe Style) */}
+                  <div className="p-3.5 rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-950/20 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
+                        🌌 Tema Dunia &amp; Audio BGM (CETAS Universe Engine)
+                      </span>
+                    </div>
+
+                    {/* Selector Tema Dunia */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1.5">
+                        Pilih Tema Dunia:
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {Object.values(EVENT_WORLD_THEMES).map((wTheme) => {
+                          const isSelected = (eventForm.worldTheme || "NAUTICAL_ARMADA") === wTheme.id;
+                          return (
+                            <button
+                              key={wTheme.id}
+                              type="button"
+                              onClick={() => {
+                                setEventForm({
+                                  ...eventForm,
+                                  worldTheme: wTheme.id,
+                                  bgmUrl: eventForm.bgmUrl || wTheme.defaultBgmUrl,
+                                  bgmTitle: eventForm.bgmTitle || wTheme.defaultBgmTitle,
+                                });
+                              }}
+                              className={`p-2 rounded-xl border text-left text-[11px] transition ${
+                                isSelected
+                                  ? "border-purple-500 bg-purple-100 dark:bg-purple-900/40 font-bold"
+                                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <span>{wTheme.openingIcon}</span>
+                                <span className="truncate">{wTheme.name.split(" (")[0]}</span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Judul Musik
+                        </label>
+                        <input
+                          type="text"
+                          value={eventForm.bgmTitle || ""}
+                          onChange={(e) => setEventForm({ ...eventForm, bgmTitle: e.target.value })}
+                          placeholder="Spirit of Champions"
+                          className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Font Tipografi
+                        </label>
+                        <select
+                          value={eventForm.fontFamily || "Inter, sans-serif"}
+                          onChange={(e) => setEventForm({ ...eventForm, fontFamily: e.target.value })}
+                          className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 font-bold"
+                        >
+                          <option value="Inter, sans-serif">Modern Clean (Inter)</option>
+                          <option value="'Plus Jakarta Sans', sans-serif">Jakarta Sans (Official)</option>
+                          <option value="'Montserrat', sans-serif">Montserrat (Bold)</option>
+                          <option value="'Oswald', sans-serif">Oswald (Sporty LKBB)</option>
+                          <option value="'Space Grotesk', sans-serif">Space Grotesk (Tech)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        URL Audio BGM (MP3 Stream)
+                      </label>
+                      <input
+                        type="text"
+                        value={eventForm.bgmUrl || ""}
+                        onChange={(e) => setEventForm({ ...eventForm, bgmUrl: e.target.value })}
+                        placeholder="https://.../music.mp3"
+                        className="w-full text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-bold text-slate-400">Preset:</span>
+                      {CETAS_BGM_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() =>
+                            setEventForm({
+                              ...eventForm,
+                              bgmUrl: preset.url,
+                              bgmTitle: preset.name,
+                            })
+                          }
+                          className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border text-[10px] font-bold text-slate-700 dark:text-slate-300 hover:bg-purple-50"
+                        >
+                          🎵 {preset.name.split(" ")[0]}
+                        </button>
+                      ))}
+                      {eventForm.bgmUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setEventForm({ ...eventForm, bgmUrl: "", bgmTitle: "" })}
+                          className="px-2 py-0.5 text-[10px] text-rose-500 hover:underline"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

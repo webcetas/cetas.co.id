@@ -97,10 +97,8 @@ export function CetasOpeningExperience() {
 
       setTimeout(() => {
         setShowLoginModal(false);
-        if (data.role === "ADMIN" || data.role === "OPERATOR") {
-          window.location.href = "/admin/dashboard";
-        } else if (data.role === "JURY") {
-          window.location.href = "/judge";
+        if (data.role === "ADMIN" || data.role === "SUPER_ADMIN" || data.role === "OPERATOR") {
+          window.location.href = "/admin";
         } else {
           window.location.reload();
         }

@@ -26,6 +26,16 @@ interface QuickAction {
 
 export function MascotWhatsAppWidget() {
   const pathname = usePathname();
+
+  // Hide on admin and event microsite (microsite has its own event theme & mascot)
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/e/") ||
+    (pathname.startsWith("/events/") && pathname !== "/events")
+  ) {
+    return null;
+  }
+
   const [isOpen, setIsOpen] = useState(false);
   const [showBubble, setShowBubble] = useState(true);
   const [customMessage, setCustomMessage] = useState("");
@@ -78,17 +88,10 @@ export function MascotWhatsAppWidget() {
         defaultPrompt: "Halo Anty, saya butuh bantuan terkait pendaftaran peserta lomba / event di web Cetas.",
       };
     }
-    if (pathname.startsWith("/score")) {
-      return {
-        tag: "Penjurian CETAS.SCORE",
-        speech: "Halo Dewan Juri & Panitia LKBB! Butuh panduan format bobot, timer arena, atau berita acara F4?",
-        defaultPrompt: "Halo Tim CETAS.SCORE, saya ingin berkonsultasi seputar teknis penjurian dan rekapitulasi nilai LKBB.",
-      };
-    }
     if (pathname.startsWith("/admin")) {
       return {
         tag: "Helpdesk Admin",
-        speech: "Halo Rekan Cetas! Perlu bantuan teknis sistem scoring, tiket, atau kendala operasional?",
+        speech: "Halo Admin Cetas! Perlu bantuan seputar pengelolaan event, pendaftaran, atau tiket?",
         defaultPrompt: "Halo Tim Teknis Cetas, saya membutuhkan asistensi teknis seputar sistem backoffice admin.",
       };
     }

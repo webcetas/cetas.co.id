@@ -116,6 +116,34 @@ export const EVENT_THEME_PRESETS: Record<EventThemePreset, EventThemeConfig> = {
   },
 };
 
+export interface EventThemeAudioPreset {
+  id: string;
+  name: string;
+  url: string;
+  tagline: string;
+}
+
+export const CETAS_BGM_PRESETS: EventThemeAudioPreset[] = [
+  {
+    id: "bgm-lkbb-spirit",
+    name: "Spirit of Champions (Semangat LKBB)",
+    url: "https://assets.mixkit.co/music/preview/mixkit-game-level-music-689.mp3",
+    tagline: "Irama kompetisi penuh semangat & ketukan baris-berbaris",
+  },
+  {
+    id: "bgm-heroic-triumph",
+    name: "Heroic Triumph (Mars Juara)",
+    url: "https://assets.mixkit.co/music/preview/mixkit-epic-orchestra-transition-2290.mp3",
+    tagline: "Musik orkestra megah pengiring juara umum",
+  },
+  {
+    id: "bgm-future-beat",
+    name: "Cyber Motion (Modern Beat)",
+    url: "https://assets.mixkit.co/music/preview/mixkit-electronic-retro-wave-181.mp3",
+    tagline: "Elektronik enerjik gaya modern festival",
+  },
+];
+
 export function getEventTheme(preset?: string): EventThemeConfig {
   if (preset && preset in EVENT_THEME_PRESETS) {
     return EVENT_THEME_PRESETS[preset as EventThemePreset];

@@ -39,7 +39,7 @@ export default function LayananPage() {
         "Laporan check-in pengunjung dan okupansi venue live",
       ],
       href: "/events",
-      cta: "Jelajahi Event & Tiket",
+      cta: "Beli Tiket Event",
       badge: "Tiket & Registrasi",
       accentBg: "bg-blue-500/10 text-cyan-300 border-cyan-500/30",
     },

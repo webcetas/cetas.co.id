@@ -148,25 +148,8 @@ export function CetasLoginModal() {
 
       setTimeout(() => {
         setShowLoginModal(false);
-        // Direct Routing Sesuai Role Akun:
         if (role === "SCANNER_STAFF") {
           window.location.href = "/scanner";
-        } else if (role === "JUDGE") {
-          window.location.href = "/judge";
-        } else if (role === "TIMER") {
-          window.location.href = "/timer";
-        } else if (role === "STAFF_REKAP") {
-          window.location.href = "/penentuan-juara";
-        } else if (role === "PROD_ADMIN") {
-          window.location.href = "/admin?tab=PRODUCTION";
-        } else if (role === "FINANCE_ADMIN") {
-          window.location.href = "/admin?tab=FINANCES";
-        } else if (role === "EVENT_ADMIN" || role === "PANITIA") {
-          window.location.href = "/admin?tab=EVENTS";
-        } else if (role === "ORGANIZER") {
-          window.location.href = "/admin?tab=EVENTS";
-        } else if (role === "USER") {
-          window.location.href = "/events";
         } else {
           window.location.href = "/admin";
         }

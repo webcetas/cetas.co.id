@@ -13,6 +13,7 @@ import {
   ArrowRight,
   Sparkles,
   Layers,
+  Globe,
 } from "lucide-react";
 import { UnifiedEvent } from "@/lib/events-unified-data";
 import { formatRupiah } from "@/lib/utils";
@@ -100,31 +101,35 @@ export function CetasHorizontalSlider({
       >
         {/* Render Event Cards */}
         {events.map((ev, idx) => {
-          // 1. Tentukan Biaya Pendaftaran Peserta Tim (ev.price dari Pengaturan Biaya Registrasi di Admin)
-          const regPrice = ev.price !== undefined && ev.price !== null ? Number(ev.price) : 0;
-          const isRegOpen = ev.isOpenOnlineRegistration !== false;
+          const eventSlug = ev.slug || ev.id;
+          const eventMicrositeUrl = `/e/${eventSlug}`;
 
-          // 2. Tiket Penonton (ev.tiers)
+          // Tiket Penonton (ev.tiers)
           const lowestTierPrice =
             ev.tiers && ev.tiers.length > 0
               ? Math.min(...ev.tiers.map((t) => Number(t.price) || 0))
               : 0;
 
-          // 3. Tentukan label harga yang benar & akurat
-          let priceBadge = "TERBUKA / GRATIS";
-          if (isRegOpen) {
-            priceBadge = regPrice > 0 ? `${formatRupiah(regPrice)}/TIM` : "PENDAFTARAN GRATIS";
-          } else if (ev.isOpenTicketing && ev.tiers && ev.tiers.length > 0) {
-            priceBadge = lowestTierPrice > 0 ? `${formatRupiah(lowestTierPrice)}/TIKET` : "TIKET GRATIS";
-          } else {
-            priceBadge = regPrice > 0 ? `${formatRupiah(regPrice)}/TIM` : "PENDAFTARAN GRATIS";
+          // Label badge harga tiket yang bersih & tidak ada tulisan pendaftaran
+          let ticketBadge = "PORTAL MICROSITE";
+          if (lowestTierPrice > 0) {
+            ticketBadge = `TIKET: ${formatRupiah(lowestTierPrice)}`;
+          } else if (ev.isOpenTicketing) {
+            ticketBadge = "TIKET TERSEDIA";
           }
 
           return (
             <div
               key={ev.id}
-              className="relative shrink-0 w-[290px] sm:w-[330px] h-[460px] rounded-3xl border border-slate-800/90 hover:border-cyan-500/60 bg-[#0B0F19] overflow-hidden shadow-2xl transition-all duration-300 hover:-translate-y-2 group snap-start flex flex-col justify-between"
+              className="relative shrink-0 w-[84vw] max-w-[320px] sm:w-[330px] h-[460px] rounded-3xl border border-slate-800/90 hover:border-cyan-500/60 bg-[#0B0F19] overflow-hidden shadow-2xl transition-all duration-300 hover:-translate-y-2 group snap-start flex flex-col justify-between"
             >
+              {/* Clickable Full Card Overlay to Event Microsite */}
+              <Link
+                href={mode === "vote" ? `/e/${eventSlug}?tab=vote` : eventMicrositeUrl}
+                className="absolute inset-0 z-20 cursor-pointer"
+                aria-label={`Event ${ev.title}`}
+              />
+
               {/* Card Poster Background Image */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -134,13 +139,13 @@ export function CetasHorizontalSlider({
               />
 
               {/* Gradient Dark Overlay with High Contrast Bottom Pad */}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#06132E] via-[#06132E]/75 to-black/30 pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#06132E] via-[#06132E]/80 to-black/35 pointer-events-none" />
 
               {/* Top Badges */}
-              <div className="relative z-10 p-4 flex items-center justify-between gap-2">
+              <div className="relative z-10 p-4 flex items-center justify-between gap-2 pointer-events-none">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3 py-1 text-[10px] font-black uppercase text-slate-950 shadow-lg shadow-emerald-500/30">
                   <span className="h-2 w-2 rounded-full bg-slate-950 animate-pulse" />
-                  LIVE / BERJALAN
+                  LIVE
                 </span>
                 <span className="rounded-full bg-[#06132E]/90 backdrop-blur-md border border-[#00D9FF]/50 px-3 py-1 text-[10px] font-black uppercase text-white shadow-md font-mono">
                   {ev.category || "KOMPETISI"}
@@ -148,18 +153,22 @@ export function CetasHorizontalSlider({
               </div>
 
               {/* Middle / Bottom Content */}
-              <div className="relative z-10 p-5 space-y-4">
-                {/* Price Tag Overlay */}
-                <div className="inline-block rounded-xl bg-[#06132E]/95 backdrop-blur-md border border-[#00D9FF]/70 px-3 py-1 shadow-xl">
-                  <span className="text-xs font-black font-mono text-[#00D9FF] drop-shadow-[0_0_8px_rgba(0,217,255,0.4)]">
-                    {priceBadge}
-                  </span>
+              <div className="relative z-30 p-5 space-y-3 pointer-events-auto">
+                {/* Price Tag & Status */}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="inline-block rounded-xl bg-[#06132E]/95 backdrop-blur-md border border-[#00D9FF]/70 px-2.5 py-1 shadow-xl">
+                    <span className="text-[11px] font-black font-mono text-[#00D9FF] drop-shadow-[0_0_8px_rgba(0,217,255,0.4)]">
+                      {ticketBadge}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Event Title */}
                 <div>
-                  <h3 className="text-xl sm:text-2xl font-black text-white leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] group-hover:text-[#00D9FF] transition-colors">
-                    {ev.title}
+                  <h3 className="text-xl sm:text-2xl font-black text-white leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] group-hover:text-[#00D9FF] transition-colors line-clamp-2">
+                    <Link href={eventMicrositeUrl}>
+                      {ev.title}
+                    </Link>
                   </h3>
                 </div>
 
@@ -179,27 +188,27 @@ export function CetasHorizontalSlider({
                 <div className="pt-2">
                   {mode === "vote" ? (
                     <Link
-                      href={`/vote?eventId=${ev.id}`}
+                      href={`/e/${eventSlug}?tab=vote`}
                       className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black py-3 text-xs uppercase tracking-wider shadow-lg shadow-amber-500/40 transition-all hover:scale-[1.02] active:scale-95"
                     >
-                      <span>BUKA BILIK VOTE</span>
+                      <span>E-VOTING LIVE</span>
                       <Vote className="h-4 w-4" />
                     </Link>
                   ) : mode === "score" ? (
                     <Link
-                      href={`/tournament-hub`}
-                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#126BDE] hover:bg-[#0055CC] text-white font-black py-3 text-xs uppercase tracking-wider shadow-lg shadow-blue-600/30 transition-all hover:scale-[1.02] active:scale-95"
+                      href={`/e/${eventSlug}?tab=leaderboard`}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black py-3 text-xs uppercase tracking-wider shadow-lg shadow-purple-600/30 transition-all hover:scale-[1.02] active:scale-95"
                     >
-                      <span>BUKA LIVE SCORING</span>
+                      <span>KLASEMEN JUARA</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   ) : (
                     <Link
-                      href={`/register-event?eventId=${ev.id}`}
-                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#126BDE] hover:bg-[#0055CC] text-white font-black py-3 text-xs uppercase tracking-wider shadow-lg shadow-blue-600/30 transition-all hover:scale-[1.02] active:scale-95"
+                      href={eventMicrositeUrl}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00D9FF] to-[#126BDE] hover:from-cyan-300 hover:to-blue-600 text-slate-950 font-black py-3 text-xs uppercase tracking-wider shadow-lg shadow-cyan-500/30 transition-all hover:scale-[1.02] active:scale-95"
                     >
-                      <span>DAFTAR PESERTA SEKARANG</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <span>TIKET & VOTE</span>
+                      <ArrowRight className="h-4 w-4 text-slate-950" />
                     </Link>
                   )}
                 </div>
@@ -234,7 +243,7 @@ export function CetasHorizontalSlider({
             href="/events"
             className="relative z-10 inline-flex items-center justify-center gap-2 rounded-full bg-white hover:bg-cyan-50 text-[#06132E] font-black px-6 py-3 text-xs tracking-wider shadow-xl transition-all hover:scale-105 active:scale-95"
           >
-            <span>BUKA DIREKTORI</span>
+            <span>SEMUA EVENT</span>
             <ChevronRight className="h-4 w-4" />
           </Link>
         </div>

@@ -29,6 +29,7 @@ import {
   Lock,
   Building2,
   Scale,
+  Globe,
 } from "lucide-react";
 import { AntmanMascot } from "@/components/antman-mascot";
 import { CetasHorizontalSlider } from "@/components/home/cetas-horizontal-slider";
@@ -67,7 +68,7 @@ export default function HomePage() {
   const totalTeamsCount = eventsList.reduce((sum, ev) => sum + (ev.lkbbTeams?.length || 0), 0);
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#06132E] text-white selection:bg-[#00D9FF] selection:text-[#06132E] font-sans">
+    <div className="flex flex-col min-h-screen bg-[#06132E] text-white selection:bg-[#00D9FF] selection:text-[#06132E] font-sans pb-24 sm:pb-0">
       {/* ============================================================== */}
       {/* 1. HALAMAN BERANDA (HERO SECTION) — DEEP NAVY (#06132E)         */}
       {/* ============================================================== */}
@@ -105,7 +106,7 @@ export default function HomePage() {
                   className="inline-flex items-center gap-2 rounded-xl bg-[#126BDE] hover:bg-[#0055CC] text-white font-black px-6 py-3.5 text-xs tracking-wider shadow-lg shadow-blue-600/30 transition-all hover:scale-105 active:scale-95"
                 >
                   <Ticket className="h-4 w-4" />
-                  <span>Jelajahi Event &amp; Tiket</span>
+                  <span>Jelajahi Tiket &amp; Event</span>
                   <ArrowRight className="h-4 w-4" />
                 </a>
 
@@ -252,21 +253,21 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 text-emerald-300 px-3.5 py-1 text-xs font-bold border border-emerald-400/40">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Pendaftaran &amp; Bilik Suara Resmi</span>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/20 text-cyan-300 px-3.5 py-1 text-xs font-bold border border-cyan-400/40">
+                <Globe className="h-3.5 w-3.5 text-cyan-400" />
+                <span>Portal Turnamen Resmi</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight font-display">
-                {sliderMode === "register" ? "Pendaftaran Event & Peserta" : "Bilik E-Voting Turnamen"}
+                {sliderMode === "register" ? "Jelajahi Turnamen & Kejuaraan" : "Bilik E-Voting Turnamen"}
               </h2>
               <p className="text-xs sm:text-sm text-slate-200 max-w-xl">
                 {sliderMode === "register"
-                  ? "Pilih event di bawah untuk mendaftarkan pasukan/tim kontingen Anda, booking kuota slot, atau unduh juknis perlombaan."
+                  ? "Pilih event di bawah untuk mengakses tiket QR, e-voting live, dan klasemen juara turnamen."
                   : "Berikan dukungan suara sah bagi peserta dan pasukan favorit Anda secara transparan dan realtime di bilik e-voting resmi."}
               </p>
             </div>
 
-            {/* Slider Switcher: Pendaftaran Peserta vs Vote Peserta */}
+            {/* Slider Switcher: Web Event vs Vote Peserta */}
             <div className="flex items-center gap-1.5 rounded-xl bg-[#0A2450] border border-blue-500/40 p-1.5 shadow-md">
               <button
                 type="button"
@@ -277,8 +278,8 @@ export default function HomePage() {
                     : "text-slate-300 hover:text-white"
                 }`}
               >
-                <Ticket className="h-3.5 w-3.5" />
-                <span>Pendaftaran Peserta</span>
+                <Globe className="h-3.5 w-3.5" />
+                <span>Web &amp; Tiket Event</span>
               </button>
               <button
                 type="button"

@@ -12,6 +12,8 @@ import {
   Sparkles,
   QrCode as QrIcon,
   Download,
+  Globe,
+  Trophy,
 } from "lucide-react";
 import { formatRupiah, formatDate } from "@/lib/utils";
 import { createTicketQRString, generateQRCodeDataUrl } from "@/lib/ticket-security";
@@ -36,6 +38,7 @@ interface TicketTier {
 
 interface EventItem {
   id: string;
+  slug?: string;
   title: string;
   date: string;
   location: string;
@@ -87,6 +90,7 @@ function mapToTicketingEvents(list: UnifiedEvent[]): EventItem[] {
             ];
       return {
         id: e.id,
+        slug: e.slug || e.id,
         title: e.title,
         date: e.date,
         location: e.location,
@@ -271,7 +275,7 @@ export default function EventsPage() {
 
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 pb-28 sm:pb-16 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="max-w-3xl mb-10">
         <div className="inline-flex items-center gap-2 rounded-full bg-purple-50 px-3.5 py-1 text-xs font-semibold text-purple-700 mb-2 border border-purple-200">
@@ -323,13 +327,16 @@ export default function EventsPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
                 {/* Event Image */}
                 <div className="lg:col-span-5 relative h-64 lg:h-auto overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={event.bannerUrl}
-                    alt={event.title}
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                  <Link href={`/e/${event.slug || event.id}`} className="block h-full w-full group">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={event.bannerUrl}
+                      alt={event.title}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors" />
+                  </Link>
+                  <div className="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
                     <span className={`text-[10px] font-extrabold px-3 py-1 rounded-full shadow-sm backdrop-blur-md bg-slate-950/80 text-white border border-white/20 flex items-center gap-1.5`}>
                       <span className={`h-2 w-2 rounded-full ${theme.bgGradient}`} />
                       Tema: {theme.name.split(" ")[0]}
@@ -363,16 +370,40 @@ export default function EventsPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-start justify-between gap-3 mb-3">
+
+
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
                       <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                        {event.title}
+                        <Link href={`/e/${event.slug || event.id}`} className="hover:text-cyan-400 transition">
+                          {event.title}
+                        </Link>
                       </h2>
-                      <Link
-                        href={`/vote?eventId=${event.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-950 text-cyan-300 border border-blue-500/40 text-xs font-bold shrink-0 hover:bg-blue-900/60 transition shadow-sm"
-                      >
-                        Buka Dashboard Event &rarr;
-                      </Link>
+                      <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                        <Link
+                          href={`/e/${event.slug || event.id}?tab=vote`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold hover:bg-amber-500/30 transition shadow-sm"
+                        >
+                          🗳️ Vote
+                        </Link>
+                        <Link
+                          href={`/e/${event.slug || event.id}?tab=register`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs font-bold hover:bg-cyan-500/30 transition shadow-sm"
+                        >
+                          📝 Daftar
+                        </Link>
+                        <Link
+                          href={`/e/${event.slug || event.id}?tab=tickets`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 transition shadow-sm"
+                        >
+                          🎟️ Tiket
+                        </Link>
+                        <Link
+                          href={`/e/${event.slug || event.id}?tab=leaderboard`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-500/40 text-xs font-bold hover:bg-purple-500/30 transition shadow-sm"
+                        >
+                          🏆 Juara
+                        </Link>
+                      </div>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
                       {event.description}

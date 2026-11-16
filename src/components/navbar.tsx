@@ -24,11 +24,20 @@ export function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Hide global navbar on event microsites (they have their own branded navbar) or admin
+  const isEventMicrosite =
+    pathname.startsWith("/e/") ||
+    (pathname.startsWith("/events/") && pathname !== "/events");
+  const isAdmin = pathname.startsWith("/admin");
+
+  if (isEventMicrosite || isAdmin) {
+    return null;
+  }
+
   const navLinks = [
     { href: "/", label: "Beranda" },
-    { href: "/tournament-hub", label: "Tournament Hub", badge: "LIVE" },
-    { href: "/vote", label: "Vote", badge: "NEW" },
-    { href: "/events", label: "Event & Tiket" },
+    { href: "/events", label: "Tiket" },
+    { href: "/vote", label: "E-Voting", badge: "LIVE" },
     { href: "/layanan", label: "Layanan" },
     { href: "/tentang", label: "Tentang" },
   ];

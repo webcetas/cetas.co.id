@@ -25,9 +25,13 @@ export interface DokuPaymentModalProps {
   paymentUrl?: string;
   qrDataUrl?: string;
   qrContent?: string;
+  orderType?: string;
+  description?: string;
+  items?: Array<{ name: string; price: number; quantity: number }>;
   successTitle?: string;
   successSubtitle?: string;
-  onSuccess: () => void;
+  onSuccess?: () => void;
+  onPaymentSuccess?: () => void;
   onClose: () => void;
 }
 
@@ -39,6 +43,7 @@ export function DokuPaymentModal({
   successTitle,
   successSubtitle,
   onSuccess,
+  onPaymentSuccess,
   onClose,
 }: DokuPaymentModalProps) {
   const [isSuccessView, setIsSuccessView] = useState(false);
@@ -116,7 +121,8 @@ export function DokuPaymentModal({
 
   const handleCompleteSuccess = () => {
     setIsSuccessView(false);
-    onSuccess();
+    if (onSuccess) onSuccess();
+    if (onPaymentSuccess) onPaymentSuccess();
   };
 
   return (

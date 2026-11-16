@@ -1,8 +1,19 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { MapPin, Mail, Phone, ExternalLink } from "lucide-react";
 
 export function Footer() {
+  const pathname = usePathname();
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/e/") ||
+    (pathname.startsWith("/events/") && pathname !== "/events")
+  ) {
+    return null;
+  }
   const currentYear = new Date().getFullYear();
 
   return (

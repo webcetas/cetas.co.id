@@ -1,7 +1,7 @@
 import { getEventsStore } from "@/lib/cetas-store";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { regenerateCategoryScoreOptions } from "@/lib/scoring-server";
+
 
 
 let isSyncing = false;

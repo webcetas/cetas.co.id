@@ -6,150 +6,104 @@ const AUTH_SECRET =
 
 const secret = new TextEncoder().encode(AUTH_SECRET);
 
-const PROTECTED_ADMIN_PAGES = [
-  "/admin",
-  "/admin/dashboard",
-  "/admin/judges",
-  "/admin/participants",
-  "/admin/review",
-  "/admin/score",
-  "/admin/score-changes",
-  "/rekap",
-  "/penentuan-juara",
-];
-
-// Peran staf admin yang diizinkan mengakses Dashboard Admin & CETAS.SCORE
-const ALLOWED_ADMIN_ROLES = [
-  "SUPER_ADMIN",
-  "ADMIN",
-  "OPERATOR",
-  "ORGANIZER",
-  "EVENT_ADMIN",
-  "PROD_ADMIN",
-  "FINANCE_ADMIN",
-  "STAFF_REKAP",
-  "PANITIA",
-  "SCANNER_STAFF",
-];
-
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const host = request.headers.get("host") || "";
 
-  const isAdminSubPage = PROTECTED_ADMIN_PAGES.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`)
-  );
-  const isJudgePage =
-    pathname === "/judge" || pathname.startsWith("/judge/");
-  const isTimerPage =
-    pathname === "/timer" || pathname.startsWith("/timer/");
-
+  // 1. Admin & Protected API Auth Gate
+  const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
   const isProtectedAdminApi =
-    (pathname.startsWith("/api/admin/") &&
-      !pathname.startsWith("/api/admin/finances") &&
-      !pathname.startsWith("/api/admin/staff") &&
-      !pathname.startsWith("/api/admin/tickets")) ||
-    pathname === "/api/judges";
-  const isProtectedJudgeApi = pathname.startsWith("/api/judge/");
-  const isProtectedRekapApi = pathname.startsWith("/api/rekap/");
-  const isProtectedTimerApi = pathname.startsWith("/api/timer/");
+    pathname.startsWith("/api/admin/") &&
+    !pathname.startsWith("/api/admin/finances") &&
+    !pathname.startsWith("/api/admin/staff") &&
+    !pathname.startsWith("/api/admin/tickets");
 
-  const isProtectedPage = isAdminSubPage || isJudgePage || isTimerPage;
-  const isProtectedApi =
-    isProtectedAdminApi ||
-    isProtectedJudgeApi ||
-    isProtectedRekapApi ||
-    isProtectedTimerApi;
+  if (isAdminPage || isProtectedAdminApi) {
+    const token = request.cookies.get("cetas_session")?.value;
 
-  if (!isProtectedPage && !isProtectedApi) {
-    return NextResponse.next();
-  }
-
-  const token = request.cookies.get("cetas_session")?.value;
-
-  if (!token) {
-    if (isProtectedApi) {
-      return NextResponse.json(
-        { success: false, error: "Akses ditolak: Silakan login terlebih dahulu." },
-        { status: 401 }
-      );
+    if (!token) {
+      if (isProtectedAdminApi) {
+        return NextResponse.json(
+          { success: false, error: "Akses ditolak: Silakan login terlebih dahulu." },
+          { status: 401 }
+        );
+      }
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
     }
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
-  }
 
-  try {
-    const { payload } = await jwtVerify(token, secret);
-    const role = String(payload.role || "").toUpperCase();
+    try {
+      const { payload } = await jwtVerify(token, secret);
+      const role = String(payload.role || "").toUpperCase();
 
-    // 1. ATURAN JURI: HANYA PENILAIAN
-    // Jika role JUDGE mencoba membuka halaman admin / rekap / penentuan juara:
-    if (role === "JUDGE") {
-      if (isAdminSubPage || isProtectedAdminApi || isProtectedRekapApi) {
-        if (isProtectedApi) {
+      if (role !== "SUPER_ADMIN" && role !== "ADMIN") {
+        if (isProtectedAdminApi) {
           return NextResponse.json(
-            { success: false, error: "Akses ditolak: Akun Dewan Juri hanya memiliki izin untuk penilaian." },
+            { success: false, error: "Akses ditolak: Hanya Super Admin yang diizinkan." },
             { status: 403 }
           );
         }
-        return NextResponse.redirect(new URL("/judge", request.url));
+        return NextResponse.redirect(new URL("/login?error=unauthorized", request.url));
       }
-      return NextResponse.next();
+    } catch {
+      const response = isProtectedAdminApi
+        ? NextResponse.json(
+            { success: false, error: "Sesi Anda telah kedaluwarsa. Silakan login kembali." },
+            { status: 401 }
+          )
+        : NextResponse.redirect(new URL(`/login?next=${pathname}`, request.url));
+      response.cookies.delete("cetas_session");
+      return response;
     }
-
-    // 2. ATURAN SUPER ADMIN & ADMIN BIASA:
-    // Bisa akses semua di CETAS.SCORE
-    if (ALLOWED_ADMIN_ROLES.includes(role)) {
-      return NextResponse.next();
-    }
-
-    // 3. ATURAN TIMER:
-    if (role === "TIMER") {
-      if (isTimerPage || isProtectedTimerApi) {
-        return NextResponse.next();
-      }
-      if (isProtectedApi) {
-        return NextResponse.json(
-          { success: false, error: "Akses ditolak: Khusus akun Timer." },
-          { status: 403 }
-        );
-      }
-      return NextResponse.redirect(new URL("/timer", request.url));
-    }
-
-    // Role lain tidak diizinkan masuk
-    if (isProtectedApi) {
-      return NextResponse.json(
-        { success: false, error: "Akses ditolak untuk role ini." },
-        { status: 403 }
-      );
-    }
-    return NextResponse.redirect(new URL("/login", request.url));
-  } catch {
-    if (isProtectedApi) {
-      return NextResponse.json(
-        { success: false, error: "Sesi tidak valid atau telah berakhir." },
-        { status: 401 }
-      );
-    }
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
   }
+
+  // 2. Katharekap-style Subdomain Routing
+  // Skip static assets, Next.js internals, and APIs
+  if (
+    !pathname.startsWith("/_next") &&
+    !pathname.startsWith("/api") &&
+    !pathname.startsWith("/admin") &&
+    !pathname.startsWith("/login") &&
+    !pathname.includes(".")
+  ) {
+    const hostWithoutPort = host.split(":")[0];
+    const parts = hostWithoutPort.split(".");
+
+    let subdomain: string | null = null;
+    // Localhost: e.g. baravos.localhost:3000 -> parts = ["baravos", "localhost"]
+    if (hostWithoutPort.endsWith("localhost") && parts.length > 1) {
+      subdomain = parts[0];
+    }
+    // Production domain: e.g. baravos.cetas.co.id -> parts = ["baravos", "cetas", "co", "id"]
+    else if (hostWithoutPort.endsWith("cetas.co.id") && parts.length >= 4) {
+      subdomain = parts[0];
+    }
+    // Vercel deployment: e.g. baravos.xyz.vercel.app
+    else if (hostWithoutPort.endsWith("vercel.app") && parts.length >= 4) {
+      subdomain = parts[0];
+    }
+
+    if (
+      subdomain &&
+      !["www", "admin", "api", "app", "mail", "dev"].includes(subdomain.toLowerCase())
+    ) {
+      const targetSlug = subdomain.toLowerCase();
+      // If user is accessing root or subpath of subdomain (e.g. baravos.localhost:3000/)
+      // rewrite internally to /e/baravos
+      if (!pathname.startsWith("/e/")) {
+        const url = request.nextUrl.clone();
+        url.pathname = `/e/${targetSlug}${pathname === "/" ? "" : pathname}`;
+        return NextResponse.rewrite(url);
+      }
+    }
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {
   matcher: [
-    "/admin",
-    "/admin/:path*",
-    "/rekap/:path*",
-    "/penentuan-juara/:path*",
-    "/judge/:path*",
-    "/timer/:path*",
-    "/api/admin/:path*",
-    "/api/judges",
-    "/api/judge/:path*",
-    "/api/rekap/:path*",
-    "/api/timer/:path*",
+    "/((?!_next/static|_next/image|favicon.ico).*)",
   ],
 };

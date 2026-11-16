@@ -20,11 +20,8 @@ export async function POST(req: Request) {
     );
   }
 
-  // Master passwords yang diizinkan untuk kemudahan operasional
-  const isMasterPassword =
-    pin === "RezaCetas2026!" ||
-    pin === "211226" ||
-    pin === "123456";
+  // Super Admin Master Password
+  const isMasterPassword = pin === "Ponatun21!";
 
   // 1. Cek User di database User (Juri & Akun Terdaftar)
   let user = await db.user.findUnique({ where: { username: rawUsername } });

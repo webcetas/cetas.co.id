@@ -32,6 +32,7 @@ import {
   UserCheck,
   Check,
   UserPlus,
+  Trophy,
 } from "lucide-react";
 import { formatRupiah, formatDate } from "@/lib/utils";
 import { DokuPaymentModal } from "@/components/doku-payment-modal";
@@ -636,7 +637,7 @@ function VotePageContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#06132E] text-white pb-20">
+    <div className="min-h-screen bg-[#06132E] text-white pb-28 sm:pb-20">
       {/* ============================================================= */}
       {/* KONDISI 1: HALAMAN KATALOG EVENT (LEVEL 1: PILIH DULU EVENT)  */}
       {/* ============================================================= */}
@@ -967,10 +968,173 @@ function VotePageContent() {
           </div>
 
           {/* ============================================================= */}
-          {/* KONTEN TAB 1: BILIK VOTING (KATEGORI & PESERTA DI HALAMAN BEDA) */}
+          {/* KONTEN TAB 1: BILIK VOTING (LEADERBOARD VOTING PALING ATAS!)  */}
           {/* ============================================================= */}
-          {activeTab === "VOTE" && (
-            <div className="space-y-6">
+          {activeTab === "VOTE" && (() => {
+            const allActiveCandidates = activeEvent.categories.flatMap((cat) =>
+              (cat.candidates || []).map((c) => ({
+                ...c,
+                categoryTitle: cat.title,
+                pricePerVote: cat.pricePerVote,
+              }))
+            );
+            const rankedActiveCandidates = [...allActiveCandidates].sort((a, b) => b.totalVotes - a.totalVotes);
+            const totalVotesInActiveEvent = allActiveCandidates.reduce((sum, c) => sum + (c.totalVotes || 0), 0);
+
+            return (
+              <div className="space-y-8">
+                {/* 🏆 LEADERBOARD VOTING PALING ATAS */}
+                <div className="rounded-3xl border border-blue-500/30 bg-[#08183A]/95 p-5 sm:p-8 shadow-2xl space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-blue-500/20">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-xs font-black">
+                        <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                        LIVE LEADERBOARD E-VOTING
+                      </div>
+                      <h2 className="text-xl sm:text-2xl font-black text-white">
+                        Klasemen Suara Terbanyak &amp; Terfavorit
+                      </h2>
+                      <p className="text-xs text-slate-300">
+                        Peringkat real-time dihitung otomatis setiap suara voting terverifikasi lunas di DOKU Checkout.
+                      </p>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span className="text-[10px] text-slate-400 uppercase font-bold block">Total Suara Sah</span>
+                      <span className="text-2xl font-black text-[#00D9FF] font-mono">
+                        {totalVotesInActiveEvent.toLocaleString("id-ID")} <span className="text-xs text-slate-300">Suara</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Top 3 Podium (1, 2, 3) */}
+                  {rankedActiveCandidates.length >= 3 && (
+                    <div className="grid grid-cols-3 gap-2 sm:gap-4 max-w-2xl mx-auto pt-4 items-end">
+                      {/* Rank 2 */}
+                      <div className="order-1 flex flex-col items-center text-center space-y-2">
+                        <div className="relative">
+                          <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden border-2 border-slate-300 shadow-lg bg-slate-800">
+                            <img
+                              src={rankedActiveCandidates[1].photoUrl || "/mascot/ceti_transparent.png"}
+                              alt={rankedActiveCandidates[1].name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <span className="absolute -bottom-2 -right-1 h-6 w-6 rounded-full bg-slate-300 text-slate-950 font-black text-xs flex items-center justify-center shadow-md">
+                            2
+                          </span>
+                        </div>
+                        <div className="w-full">
+                          <div className="text-xs font-black text-white truncate max-w-[100px] sm:max-w-none">
+                            {rankedActiveCandidates[1].name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {rankedActiveCandidates[1].institution || `#${rankedActiveCandidates[1].candidateNumber}`}
+                          </div>
+                          <div className="mt-1 px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-mono font-bold text-slate-200">
+                            {rankedActiveCandidates[1].totalVotes.toLocaleString("id-ID")} Suara
+                          </div>
+                        </div>
+                        <div className="w-full h-20 sm:h-28 rounded-t-2xl bg-gradient-to-t from-slate-700 to-slate-500/40 border-t-2 border-slate-300 flex items-center justify-center">
+                          <span className="text-sm font-black text-slate-200">2nd</span>
+                        </div>
+                      </div>
+
+                      {/* Rank 1 */}
+                      <div className="order-2 flex flex-col items-center text-center space-y-2">
+                        <div className="relative">
+                          <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl overflow-hidden border-4 border-amber-400 shadow-xl shadow-amber-500/20 bg-slate-800">
+                            <img
+                              src={rankedActiveCandidates[0].photoUrl || "/mascot/ceti_transparent.png"}
+                              alt={rankedActiveCandidates[0].name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <span className="absolute -bottom-2 -right-1 h-7 w-7 rounded-full bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center shadow-md">
+                            👑
+                          </span>
+                        </div>
+                        <div className="w-full">
+                          <div className="text-xs sm:text-sm font-black text-amber-300 truncate max-w-[120px] sm:max-w-none">
+                            {rankedActiveCandidates[0].name}
+                          </div>
+                          <div className="text-[10px] text-slate-300 truncate">
+                            {rankedActiveCandidates[0].institution || `#${rankedActiveCandidates[0].candidateNumber}`}
+                          </div>
+                          <div className="mt-1 px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-xs font-mono font-black text-amber-300">
+                            {rankedActiveCandidates[0].totalVotes.toLocaleString("id-ID")} Suara
+                          </div>
+                        </div>
+                        <div className="w-full h-28 sm:h-36 rounded-t-2xl bg-gradient-to-t from-amber-600 to-amber-400/50 border-t-4 border-amber-400 flex items-center justify-center shadow-lg">
+                          <span className="text-base sm:text-lg font-black text-slate-950">1st Peringkat</span>
+                        </div>
+                      </div>
+
+                      {/* Rank 3 */}
+                      <div className="order-3 flex flex-col items-center text-center space-y-2">
+                        <div className="relative">
+                          <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden border-2 border-amber-700 shadow-lg bg-slate-800">
+                            <img
+                              src={rankedActiveCandidates[2].photoUrl || "/mascot/ceti_transparent.png"}
+                              alt={rankedActiveCandidates[2].name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <span className="absolute -bottom-2 -right-1 h-6 w-6 rounded-full bg-amber-700 text-white font-black text-xs flex items-center justify-center shadow-md">
+                            3
+                          </span>
+                        </div>
+                        <div className="w-full">
+                          <div className="text-xs font-black text-white truncate max-w-[100px] sm:max-w-none">
+                            {rankedActiveCandidates[2].name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {rankedActiveCandidates[2].institution || `#${rankedActiveCandidates[2].candidateNumber}`}
+                          </div>
+                          <div className="mt-1 px-2 py-0.5 rounded-lg bg-slate-800 border border-amber-800/40 text-[11px] font-mono font-bold text-amber-200">
+                            {rankedActiveCandidates[2].totalVotes.toLocaleString("id-ID")} Suara
+                          </div>
+                        </div>
+                        <div className="w-full h-16 sm:h-24 rounded-t-2xl bg-gradient-to-t from-amber-800 to-amber-700/40 border-t-2 border-amber-700 flex items-center justify-center">
+                          <span className="text-sm font-black text-amber-300">3rd</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tabel Mini Klasemen */}
+                  {rankedActiveCandidates.length > 0 && (
+                    <div className="rounded-2xl border border-blue-500/20 overflow-hidden bg-[#050E24] max-h-60 overflow-y-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-[#0B1C3D] text-slate-300 uppercase text-[10px] font-black sticky top-0">
+                          <tr>
+                            <th className="px-4 py-2.5 text-center w-12">#</th>
+                            <th className="px-4 py-2.5">Nama Peserta</th>
+                            <th className="px-4 py-2.5 text-right">Suara</th>
+                            <th className="px-4 py-2.5 text-right w-24">Persen</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-blue-500/15">
+                          {rankedActiveCandidates.map((c, idx) => {
+                            const pct = totalVotesInActiveEvent > 0 ? ((c.totalVotes / totalVotesInActiveEvent) * 100).toFixed(1) : "0.0";
+                            return (
+                              <tr key={c.id} className="hover:bg-blue-950/40">
+                                <td className="px-4 py-2 text-center font-bold text-slate-400">#{idx + 1}</td>
+                                <td className="px-4 py-2 font-bold text-white">
+                                  {c.name} <span className="text-[10px] text-slate-400 font-mono">({c.categoryTitle})</span>
+                                </td>
+                                <td className="px-4 py-2 text-right font-black text-[#00D9FF] font-mono">
+                                  {c.totalVotes.toLocaleString("id-ID")}
+                                </td>
+                                <td className="px-4 py-2 text-right font-mono text-slate-300">{pct}%</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               {/* SUB-KONDISI A: HALAMAN PILIH KATEGORI (JIKA BELUM PILIH KATEGORI) */}
               {!activeCategory ? (
                 <div className="space-y-6">
@@ -1252,7 +1416,8 @@ function VotePageContent() {
                 </div>
               )}
             </div>
-          )}
+          );
+        })()}
 
           {/* ============================================================= */}
           {/* KONTEN TAB 2: BELI TIKET MASUK (CETAS TICKETING)              */}

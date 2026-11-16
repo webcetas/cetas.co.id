@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { db } from "@/lib/db";
-import { regenerateCategoryScoreOptions } from "@/lib/scoring-server";
 
 async function activeEvent() {
   return db.event.findFirst({
@@ -334,10 +333,6 @@ export async function POST(req: Request) {
         }
       );
 
-      // Background regenerate score options tanpa menghambat response API
-      void regenerateCategoryScoreOptions(newCategory.id).catch((err) => {
-        console.warn("Background regenerate options warning on duplicate:", err);
-      });
 
       const fullCategory = await db.category.findUnique({
         where: { id: newCategory.id },
