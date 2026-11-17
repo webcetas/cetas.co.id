@@ -796,6 +796,21 @@ export default function AdminDashboardPage() {
     }
   }, [eventVotings]);
 
+  // Re-fetch fresh votings whenever entering VOTE subtab or switching selected event
+  useEffect(() => {
+    if (activeTab === "EVENTS" && eventSubTab === "VOTE" && selectedEventId) {
+      fetch(`/api/vote?fresh=1&t=${Date.now()}`, { cache: "no-store" })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success && Array.isArray(data.eventVotings) && data.eventVotings.length > 0) {
+            setEventVotings(data.eventVotings);
+            saveStoredEventVotings(data.eventVotings);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [activeTab, eventSubTab, selectedEventId]);
+
   // Fetch real-time tickets for the selected event
   const fetchEventTickets = (eventId: string) => {
     if (!eventId) return;
@@ -6127,13 +6142,22 @@ export default function AdminDashboardPage() {
                     <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-sm">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <h4 className="text-base font-black text-slate-900 dark:text-white">
                               Peserta Kategori: {activeVoteCategory.title}
                             </h4>
-                            <span className="text-xs font-mono font-bold text-amber-600 bg-amber-50 dark:bg-amber-950 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">
-                              {formatRupiah(activeVoteCategory.pricePerVote)} / vote
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditCategory(activeVoteCategory)}
+                              title="Klik untuk mengubah harga per vote"
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 text-xs font-mono font-bold transition group cursor-pointer"
+                            >
+                              <Edit3 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform" />
+                              <span>{formatRupiah(activeVoteCategory.pricePerVote)} / vote</span>
+                              <span className="text-[10px] font-sans font-bold bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-100 px-1.5 py-0.5 rounded ml-0.5">
+                                ⚙️ Ubah Harga
+                              </span>
+                            </button>
                           </div>
                           <p className="text-xs text-slate-500 mt-0.5">
                             {activeCategoryCandidates.length} peserta terdaftar di kategori ini.
@@ -6141,13 +6165,23 @@ export default function AdminDashboardPage() {
                         </div>
 
                         {!isPanitia && (
-                          <button
-                            onClick={handleOpenCreateCandidate}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-xs shadow-md transition active:scale-95"
-                          >
-                            <UserPlus className="h-4 w-4" />
-                            + Tambah Peserta Baru
-                          </button>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditCategory(activeVoteCategory)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer"
+                            >
+                              <Edit3 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                              <span>Ubah Harga Vote ({formatRupiah(activeVoteCategory.pricePerVote)})</span>
+                            </button>
+                            <button
+                              onClick={handleOpenCreateCandidate}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-xs shadow-md transition active:scale-95"
+                            >
+                              <UserPlus className="h-4 w-4" />
+                              + Tambah Peserta Baru
+                            </button>
+                          </div>
                         )}
                       </div>
 

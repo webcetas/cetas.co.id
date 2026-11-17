@@ -1177,77 +1177,203 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                 </div>
               </div>
 
-              {/* Top 3 Podium */}
+              {/* Championship Podium (Mimbar Kejuaraan 2 - 1 - 3, Tetap 3 Kolom di Smartphone) */}
               {top3Podium.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
-                  {top3Podium.map((cand, idx) => {
-                    const isFirst = idx === 0;
-                    const isSecond = idx === 1;
-                    const isThird = idx === 2;
-                    return (
-                      <div
-                        key={cand.id}
-                        className={`p-4 rounded-2xl border transition relative overflow-hidden flex flex-col justify-between ${
-                          isFirst
-                            ? "bg-gradient-to-b from-amber-500/25 to-amber-950/40 border-amber-400 shadow-xl shadow-amber-500/10 sm:-translate-y-2"
-                            : isSecond
-                            ? "bg-gradient-to-b from-slate-400/20 to-slate-900/40 border-slate-400 shadow-md"
-                            : "bg-gradient-to-b from-amber-700/20 to-slate-900/40 border-amber-700 shadow-md"
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-3">
-                            <span
-                              className={`text-xs font-black px-2.5 py-0.5 rounded-full ${
-                                isFirst
-                                  ? "bg-amber-400 text-slate-950"
-                                  : isSecond
-                                  ? "bg-slate-300 text-slate-950"
-                                  : "bg-amber-700 text-white"
-                              }`}
-                            >
-                              {isFirst ? "🥇 JUARA 1" : isSecond ? "🥈 JUARA 2" : "🥉 JUARA 3"}
+                <div className="pt-3">
+                  <div className="grid grid-cols-3 items-end gap-2 sm:gap-4 max-w-4xl mx-auto">
+                    {/* PODIUM #2: JUARA 2 (Perak - Sisi Kiri) */}
+                    <div className="flex flex-col items-center">
+                      {top3Podium[1] ? (
+                        <div className="w-full p-2 sm:p-4 rounded-2xl bg-gradient-to-b from-slate-400/20 via-slate-800/40 to-slate-900/60 border border-slate-400/60 shadow-lg flex flex-col justify-between mb-2">
+                          <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+                            <span className="text-[9px] sm:text-xs font-black px-1.5 sm:px-2.5 py-0.5 rounded-full bg-slate-300 text-slate-950 flex items-center gap-1 shadow-xs">
+                              <span>🥈</span>
+                              <span className="hidden sm:inline">JUARA 2</span>
+                              <span className="sm:hidden">#2</span>
                             </span>
-                            <span className="font-mono text-xs font-black text-slate-300">
-                              #{cand.candidateNumber || cand.number}
+                            <span className="font-mono text-[9px] sm:text-xs font-black text-slate-300">
+                              #{top3Podium[1].candidateNumber || top3Podium[1].number}
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-2xl bg-slate-800 overflow-hidden shrink-0 border border-white/10">
+                          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-1.5 sm:gap-2.5 text-center sm:text-left">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-slate-800 overflow-hidden shrink-0 border border-slate-400/40 shadow-xs">
                               <img
-                                src={cand.photoUrl || cand.photo || "/mascot/ceti_transparent.png"}
-                                alt={cand.name}
+                                src={top3Podium[1].photoUrl || top3Podium[1].photo || "/mascot/ceti_transparent.png"}
+                                alt={top3Podium[1].name}
                                 className="w-full h-full object-cover"
                               />
                             </div>
-                            <div className="min-w-0">
-                              <h4 className="font-black text-sm text-white truncate">{cand.name}</h4>
-                              <p className="text-xs text-slate-300 truncate">{cand.institution || cand.school}</p>
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-black text-[11px] sm:text-sm text-white truncate leading-tight">
+                                {top3Podium[1].name}
+                              </h4>
+                              <p className="text-[9px] sm:text-xs text-slate-300 truncate">
+                                {top3Podium[1].institution || top3Podium[1].school}
+                              </p>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-                          <div>
-                            <span className="text-[10px] text-slate-400 block">Total Suara</span>
-                            <span className="text-base font-black text-amber-400 font-mono">
-                              {(cand.totalVotes || 0).toLocaleString("id-ID")}
+                          <div className="mt-2 pt-2 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-1">
+                            <div>
+                              <span className="text-[8px] sm:text-[10px] text-slate-400 block">Suara</span>
+                              <span className="text-xs sm:text-base font-black text-slate-200 font-mono">
+                                {(top3Podium[1].totalVotes || 0).toLocaleString("id-ID")}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setVotingModalCandidate(top3Podium[1]);
+                                setVoteAmount(5);
+                              }}
+                              className="w-full sm:w-auto px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-slate-200 hover:bg-white text-slate-950 text-[10px] sm:text-xs font-black transition active:scale-95 shadow-sm"
+                            >
+                              + Vote
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="w-full h-24 rounded-2xl border border-dashed border-white/10 flex items-center justify-center text-[10px] text-slate-500 mb-2">
+                          Posisi #2
+                        </div>
+                      )}
+
+                      {/* Balok Mimbar Juara 2 (Perak) */}
+                      <div className="w-full h-16 sm:h-24 rounded-t-2xl bg-gradient-to-t from-slate-800 via-slate-600 to-slate-400 border-t-2 border-x-2 border-slate-300 shadow-xl flex flex-col items-center justify-center text-slate-950">
+                        <span className="text-2xl sm:text-4xl font-black font-serif drop-shadow-md">2</span>
+                        <span className="text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-slate-900">PERAK</span>
+                      </div>
+                    </div>
+
+                    {/* PODIUM #1: JUARA 1 (Emas - Tengah - Paling Tinggi) */}
+                    <div className="flex flex-col items-center -translate-y-2 sm:-translate-y-4">
+                      {top3Podium[0] && (
+                        <div className="w-full p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-amber-500/30 via-amber-950/60 to-black/80 border-2 border-amber-400 shadow-2xl shadow-amber-500/25 flex flex-col justify-between mb-2 relative overflow-hidden">
+                          {/* Mahkota Emas Juara 1 */}
+                          <div className="absolute top-1 right-2 sm:right-3 text-sm sm:text-xl animate-bounce">
+                            👑
+                          </div>
+
+                          <div className="flex items-center justify-between mb-1.5 sm:mb-2.5">
+                            <span className="text-[9px] sm:text-xs font-black px-2 sm:px-3 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 flex items-center gap-1 shadow-md shadow-amber-500/40">
+                              <span>🥇</span>
+                              <span className="hidden sm:inline">JUARA 1</span>
+                              <span className="sm:hidden">#1</span>
+                            </span>
+                            <span className="font-mono text-[9px] sm:text-xs font-black text-amber-300 pr-5 sm:pr-6">
+                              #{top3Podium[0].candidateNumber || top3Podium[0].number}
                             </span>
                           </div>
-                          <button
-                            onClick={() => {
-                              setVotingModalCandidate(cand);
-                              setVoteAmount(5);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition active:scale-95"
-                          >
-                            + Vote
-                          </button>
+
+                          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-1.5 sm:gap-3 text-center sm:text-left">
+                            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-amber-950/60 overflow-hidden shrink-0 border-2 border-amber-400 shadow-md">
+                              <img
+                                src={top3Podium[0].photoUrl || top3Podium[0].photo || "/mascot/ceti_transparent.png"}
+                                alt={top3Podium[0].name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-black text-xs sm:text-base text-amber-200 truncate leading-tight">
+                                {top3Podium[0].name}
+                              </h4>
+                              <p className="text-[9px] sm:text-xs text-slate-200 truncate">
+                                {top3Podium[0].institution || top3Podium[0].school}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-2.5 pt-2.5 border-t border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-1.5">
+                            <div>
+                              <span className="text-[8px] sm:text-[10px] text-amber-300/80 uppercase font-bold block">Total Suara</span>
+                              <span className="text-sm sm:text-lg font-black text-amber-400 font-mono">
+                                {(top3Podium[0].totalVotes || 0).toLocaleString("id-ID")}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setVotingModalCandidate(top3Podium[0]);
+                                setVoteAmount(5);
+                              }}
+                              className="w-full sm:w-auto px-2.5 py-1 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 text-[10px] sm:text-xs font-black transition active:scale-95 shadow-md shadow-amber-500/40"
+                            >
+                              + Vote
+                            </button>
+                          </div>
                         </div>
+                      )}
+
+                      {/* Balok Mimbar Juara 1 (Emas - Paling Tinggi) */}
+                      <div className="w-full h-24 sm:h-36 rounded-t-2xl bg-gradient-to-t from-amber-700 via-amber-500 to-yellow-300 border-t-2 border-x-2 border-amber-200 shadow-2xl flex flex-col items-center justify-center text-slate-950">
+                        <span className="text-3xl sm:text-5xl font-black font-serif drop-shadow-md">1</span>
+                        <span className="text-[9px] sm:text-xs font-black uppercase tracking-widest text-slate-950">EMAS</span>
                       </div>
-                    );
-                  })}
+                    </div>
+
+                    {/* PODIUM #3: JUARA 3 (Perunggu - Sisi Kanan) */}
+                    <div className="flex flex-col items-center">
+                      {top3Podium[2] ? (
+                        <div className="w-full p-2 sm:p-4 rounded-2xl bg-gradient-to-b from-amber-800/20 via-slate-800/40 to-slate-900/60 border border-amber-700/60 shadow-lg flex flex-col justify-between mb-2">
+                          <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+                            <span className="text-[9px] sm:text-xs font-black px-1.5 sm:px-2.5 py-0.5 rounded-full bg-amber-700 text-white flex items-center gap-1 shadow-xs">
+                              <span>🥉</span>
+                              <span className="hidden sm:inline">JUARA 3</span>
+                              <span className="sm:hidden">#3</span>
+                            </span>
+                            <span className="font-mono text-[9px] sm:text-xs font-black text-amber-400">
+                              #{top3Podium[2].candidateNumber || top3Podium[2].number}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-1.5 sm:gap-2.5 text-center sm:text-left">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-slate-800 overflow-hidden shrink-0 border border-amber-700/40 shadow-xs">
+                              <img
+                                src={top3Podium[2].photoUrl || top3Podium[2].photo || "/mascot/ceti_transparent.png"}
+                                alt={top3Podium[2].name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-black text-[11px] sm:text-sm text-white truncate leading-tight">
+                                {top3Podium[2].name}
+                              </h4>
+                              <p className="text-[9px] sm:text-xs text-slate-300 truncate">
+                                {top3Podium[2].institution || top3Podium[2].school}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-2 pt-2 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-1">
+                            <div>
+                              <span className="text-[8px] sm:text-[10px] text-slate-400 block">Suara</span>
+                              <span className="text-xs sm:text-base font-black text-amber-500 font-mono">
+                                {(top3Podium[2].totalVotes || 0).toLocaleString("id-ID")}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setVotingModalCandidate(top3Podium[2]);
+                                setVoteAmount(5);
+                              }}
+                              className="w-full sm:w-auto px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-[10px] sm:text-xs font-black transition active:scale-95 shadow-sm"
+                            >
+                              + Vote
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="w-full h-20 rounded-2xl border border-dashed border-white/10 flex items-center justify-center text-[10px] text-slate-500 mb-2">
+                          Posisi #3
+                        </div>
+                      )}
+
+                      {/* Balok Mimbar Juara 3 (Perunggu) */}
+                      <div className="w-full h-12 sm:h-18 rounded-t-2xl bg-gradient-to-t from-amber-950 via-amber-800 to-amber-600 border-t-2 border-x-2 border-amber-500 shadow-lg flex flex-col items-center justify-center text-amber-100">
+                        <span className="text-xl sm:text-3xl font-black font-serif drop-shadow-md">3</span>
+                        <span className="text-[7px] sm:text-[9px] font-black uppercase tracking-widest text-amber-200">PERUNGGU</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -2189,6 +2315,40 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
               </div>
             </div>
 
+            {/* Custom Vote Input */}
+            <div className="space-y-1.5 pt-1">
+              <label className="text-[11px] font-bold text-slate-300 block">
+                Atau Ketik Jumlah Suara Sendiri:
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={voteAmount > 0 ? voteAmount : ""}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    setVoteAmount(isNaN(val) ? 0 : Math.max(1, Math.min(10000, val)));
+                  }}
+                  placeholder="Contoh: 3, 7, 15..."
+                  className="w-full text-sm font-bold rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:outline-hidden focus:border-amber-400 pr-16 font-mono"
+                />
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-amber-400">
+                  Suara
+                </span>
+              </div>
+              {voteAmount > 0 && (
+                <div className="flex items-center justify-between px-1 text-[11px]">
+                  <span className="text-slate-400">
+                    Total: {voteAmount} vote × {formatRupiah(votingModalCandidate.pricePerVote || 2000)}
+                  </span>
+                  <span className="font-mono font-black text-amber-400">
+                    = {formatRupiah(voteAmount * (votingModalCandidate.pricePerVote || 2000))}
+                  </span>
+                </div>
+              )}
+            </div>
+
             {/* Voter Data */}
             <div className="space-y-3 pt-2">
               <div>
@@ -2215,8 +2375,8 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
 
             <div className="pt-2">
               <button
-                onClick={() => handleOpenVoteCheckout(votingModalCandidate, voteAmount)}
-                disabled={isProcessingCheckout}
+                onClick={() => handleOpenVoteCheckout(votingModalCandidate, voteAmount || 1)}
+                disabled={isProcessingCheckout || !voteAmount || voteAmount <= 0}
                 className="w-full py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-black text-xs shadow-lg shadow-amber-400/25 transition active:scale-95 flex items-center justify-center gap-1.5"
               >
                 {isProcessingCheckout ? (
@@ -2226,7 +2386,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   </>
                 ) : (
                   <>
-                    <span>Bayar {formatRupiah(voteAmount * (votingModalCandidate.pricePerVote || 2000))} via DOKU</span>
+                    <span>Bayar {formatRupiah((voteAmount || 1) * (votingModalCandidate.pricePerVote || 2000))} via DOKU</span>
                     <span>→</span>
                   </>
                 )}
