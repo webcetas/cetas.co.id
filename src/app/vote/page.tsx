@@ -157,8 +157,8 @@ function VotePageContent() {
     const localEvents = getStoredEvents();
     if (localEvents && localEvents.length > 0) setUnifiedEvents(localEvents);
 
-    // 1. Fetch Voting Configs
-    fetch("/api/vote")
+    // 1. Fetch Voting Configs with fresh bypass
+    fetch(`/api/vote?fresh=1&t=${Date.now()}`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.eventVotings)) {

@@ -200,12 +200,14 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
             setRegLevel(regCats[0].code || "SMP");
           }
 
-          // Fetch voting config for this event
-          const vRes = await fetch("/api/vote?fresh=1");
+          // Fetch voting config for this event with fresh bypass cache
+          const vRes = await fetch(`/api/vote?fresh=1&t=${Date.now()}`, { cache: "no-store" });
           const vData = await vRes.json();
           if (vData.success && Array.isArray(vData.eventVotings)) {
             const vFound = vData.eventVotings.find(
-              (v: EventVotingConfig) => v.eventId === found!.id
+              (v: EventVotingConfig) =>
+                v.eventId === found!.id ||
+                v.eventTitle.toLowerCase().includes(found!.title.toLowerCase())
             );
             if (vFound) setVotingData(vFound);
           }
@@ -270,6 +272,26 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
     window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank");
   };
 
+  // Helper untuk mendapatkan harga vote pasti dari kategori induk
+  const getCandidatePrice = (cand?: VoteCandidate | null): number => {
+    if (!cand) return 2000;
+    if (cand.pricePerVote && cand.pricePerVote > 0) return cand.pricePerVote;
+    const parentCat = votingData?.categories?.find(
+      (c) => c.id === cand.categoryId || c.candidates?.some((x) => x.id === cand.id)
+    );
+    if (parentCat && parentCat.pricePerVote > 0) return parentCat.pricePerVote;
+    return votingData?.categories?.[0]?.pricePerVote || 2000;
+  };
+
+  const handleOpenVoteModal = (cand: VoteCandidate) => {
+    const resolvedPrice = getCandidatePrice(cand);
+    setVotingModalCandidate({
+      ...cand,
+      pricePerVote: resolvedPrice,
+    });
+    setVoteAmount(5);
+  };
+
   // DOKU Checkout Handlers (Integrated with /api/checkout & DOKU Payment Gateway)
   const handleOpenVoteCheckout = async (candidate: VoteCandidate, count: number) => {
     if (!voterName || !voterWhatsapp) {
@@ -277,7 +299,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
       return;
     }
     const candNumber = candidate.candidateNumber || candidate.number || "";
-    const pricePerVote = candidate.pricePerVote || 2000;
+    const pricePerVote = getCandidatePrice(candidate);
     const totalAmount = count * pricePerVote;
     const cleanPhone = voterWhatsapp.replace(/\D/g, "") || "081234567890";
     const voterEmail = `${cleanPhone}@cetas.co.id`;
@@ -617,9 +639,15 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
     );
   }
 
-  // All candidates across categories
+  // All candidates across categories with pricePerVote attached from category
   const allCandidates: VoteCandidate[] = votingData
-    ? votingData.categories.flatMap((c) => c.candidates || [])
+    ? votingData.categories.flatMap((c) =>
+        (c.candidates || []).map((cand) => ({
+          ...cand,
+          categoryId: cand.categoryId || c.id,
+          pricePerVote: c.pricePerVote || 2000,
+        }))
+      )
     : [];
 
   const filteredCandidates = allCandidates
@@ -1222,10 +1250,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                               </span>
                             </div>
                             <button
-                              onClick={() => {
-                                setVotingModalCandidate(top3Podium[1]);
-                                setVoteAmount(5);
-                              }}
+                              onClick={() => handleOpenVoteModal(top3Podium[1])}
                               className="w-full sm:w-auto px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-slate-200 hover:bg-white text-slate-950 text-[10px] sm:text-xs font-black transition active:scale-95 shadow-sm"
                             >
                               + Vote
@@ -1291,10 +1316,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                               </span>
                             </div>
                             <button
-                              onClick={() => {
-                                setVotingModalCandidate(top3Podium[0]);
-                                setVoteAmount(5);
-                              }}
+                              onClick={() => handleOpenVoteModal(top3Podium[0])}
                               className="w-full sm:w-auto px-2.5 py-1 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 text-[10px] sm:text-xs font-black transition active:scale-95 shadow-md shadow-amber-500/40"
                             >
                               + Vote
@@ -1351,10 +1373,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                               </span>
                             </div>
                             <button
-                              onClick={() => {
-                                setVotingModalCandidate(top3Podium[2]);
-                                setVoteAmount(5);
-                              }}
+                              onClick={() => handleOpenVoteModal(top3Podium[2])}
                               className="w-full sm:w-auto px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-[10px] sm:text-xs font-black transition active:scale-95 shadow-sm"
                             >
                               + Vote
@@ -1397,13 +1416,20 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(cat.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
                         selectedCategory === cat.id
-                          ? "bg-[#00D9FF] text-slate-950"
+                          ? "bg-[#00D9FF] text-slate-950 font-black shadow-md"
                           : "bg-white/5 text-slate-300 hover:bg-white/10"
                       }`}
                     >
-                      {cat.title} ({cat.candidates?.length || 0})
+                      <span>{cat.title} ({cat.candidates?.length || 0})</span>
+                      <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                        selectedCategory === cat.id
+                          ? "bg-slate-950 text-cyan-300 font-bold"
+                          : "bg-white/10 text-amber-300"
+                      }`}>
+                        {formatRupiah(cat.pricePerVote)}/vote
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1454,14 +1480,11 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   </div>
 
                   <button
-                    onClick={() => {
-                      setVotingModalCandidate(cand);
-                      setVoteAmount(5);
-                    }}
+                    onClick={() => handleOpenVoteModal(cand)}
                     className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-xs shadow-md shadow-amber-500/20 transition active:scale-95 flex items-center justify-center gap-1.5"
                   >
                     <Vote className="h-4 w-4" />
-                    <span>Beri Suara Voting</span>
+                    <span>Beri Suara ({formatRupiah(getCandidatePrice(cand))}/vote)</span>
                   </button>
                 </div>
               ))}
@@ -2280,10 +2303,15 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="min-w-0">
-                <span className="font-mono text-[10px] font-black text-amber-400">
-                  #{votingModalCandidate.candidateNumber || votingModalCandidate.number}
-                </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-black text-amber-400">
+                    #{votingModalCandidate.candidateNumber || votingModalCandidate.number}
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+                    {formatRupiah(getCandidatePrice(votingModalCandidate))} / vote
+                  </span>
+                </div>
                 <div className="font-black text-sm text-white truncate">{votingModalCandidate.name}</div>
                 <div className="text-xs text-slate-400 truncate">{votingModalCandidate.institution || votingModalCandidate.school}</div>
               </div>
@@ -2294,7 +2322,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
               <label className="text-[11px] font-bold text-slate-300 block">Pilih Jumlah Suara:</label>
               <div className="grid grid-cols-3 gap-2">
                 {[1, 5, 10, 25, 50, 100].map((count) => {
-                  const price = count * (votingModalCandidate.pricePerVote || 2000);
+                  const price = count * getCandidatePrice(votingModalCandidate);
                   const isSelected = voteAmount === count;
                   return (
                     <button
@@ -2340,10 +2368,10 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
               {voteAmount > 0 && (
                 <div className="flex items-center justify-between px-1 text-[11px]">
                   <span className="text-slate-400">
-                    Total: {voteAmount} vote × {formatRupiah(votingModalCandidate.pricePerVote || 2000)}
+                    Total: {voteAmount} vote × {formatRupiah(getCandidatePrice(votingModalCandidate))}
                   </span>
                   <span className="font-mono font-black text-amber-400">
-                    = {formatRupiah(voteAmount * (votingModalCandidate.pricePerVote || 2000))}
+                    = {formatRupiah(voteAmount * getCandidatePrice(votingModalCandidate))}
                   </span>
                 </div>
               )}
@@ -2386,7 +2414,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   </>
                 ) : (
                   <>
-                    <span>Bayar {formatRupiah((voteAmount || 1) * (votingModalCandidate.pricePerVote || 2000))} via DOKU</span>
+                    <span>Bayar {formatRupiah((voteAmount || 1) * getCandidatePrice(votingModalCandidate))} via DOKU</span>
                     <span>→</span>
                   </>
                 )}
