@@ -125,9 +125,9 @@ export function CetasLoginModal() {
       if (adminRoles.includes(role)) {
         const fallbackDefs = ROLE_DEFINITIONS[role as AdminRole] || ROLE_DEFINITIONS.SUPER_ADMIN;
         saveAdminSession({
-          id: `usr-${Date.now()}`,
+          id: data.user?.id || `usr-${Date.now()}`,
           name: data.name || cleanUser,
-          email: cleanUser.includes("@") ? cleanUser : `${cleanUser}@cetas.co.id`,
+          email: data.username || (cleanUser.includes("@") ? cleanUser : `${cleanUser}@cetas.co.id`),
           role: (role === "ADMIN" ? "SUPER_ADMIN" : role) as AdminRole,
           roleTitle: fallbackDefs.title,
           avatarColor: "bg-blue-600 text-white",

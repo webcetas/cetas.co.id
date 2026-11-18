@@ -870,31 +870,83 @@ export default function AdminDashboardPage() {
   };
 
   // ---------------- AUTH HANDLERS ----------------
-  const handleLogin = (e?: React.FormEvent) => {
+  const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setAuthError(null);
 
     const cleanInput = authEmail.toLowerCase().trim();
+    const cleanInputNoSpace = cleanInput.replace(/\s+/g, "");
     const isMasterPassword =
+      authPassword === "Ponatun21!" ||
       authPassword === "RezaCetas2026!" ||
       authPassword === "211226";
 
-    // 1. Cari akun di staffList yang bersumber dari database PostgreSQL
-    let found = staffList.find(
-      (u) =>
-        (u.email.toLowerCase() === cleanInput ||
-          (cleanInput === "admin" && u.email === "cetasgrup@gmail.com") ||
-          (cleanInput === "reza" && u.email === "cetasgrup@gmail.com")) &&
-        (u.password === authPassword || (cleanInput === "cetasgrup@gmail.com" && isMasterPassword))
-    );
+    const matchStaff = (u: StaffAccountRecord) => {
+      const uEmail = (u.email || "").toLowerCase().trim();
+      const uEmailPrefix = uEmail.split("@")[0];
+      const uName = (u.name || "").toLowerCase().trim();
+      const uNameNoSpace = uName.replace(/\s+/g, "");
 
-    // 2. Root Super Admin fallback hanya jika staffList belum tersinkron
-    if (
-      !found &&
-      (cleanInput === "cetasgrup@gmail.com" || cleanInput === "admin" || cleanInput === "reza") &&
-      isMasterPassword
-    ) {
-      found = INITIAL_STAFF_ACCOUNTS[0];
+      const emailOrNameMatches =
+        uEmail === cleanInput ||
+        uEmailPrefix === cleanInput ||
+        uName === cleanInput ||
+        uNameNoSpace === cleanInputNoSpace ||
+        (cleanInput === "admin" && (uEmail === "cetasgrup@gmail.com" || u.role === "SUPER_ADMIN")) ||
+        (cleanInput === "reza" && uEmail === "cetasgrup@gmail.com");
+
+      if (!emailOrNameMatches) return false;
+
+      const passwordMatches =
+        u.password === authPassword ||
+        (isMasterPassword && (u.role === "SUPER_ADMIN" || uEmail === "cetasgrup@gmail.com"));
+
+      return passwordMatches;
+    };
+
+    // 1. Cari akun di staffList yang bersumber dari database PostgreSQL
+    let found = staffList.find(matchStaff);
+
+    // 2. Cek di INITIAL_STAFF_ACCOUNTS sebagai fallback lokal
+    if (!found) {
+      found = INITIAL_STAFF_ACCOUNTS.find(matchStaff);
+    }
+
+    // 3. Fallback server jika belum terhidrasi di state client
+    if (!found) {
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            username: cleanInput,
+            pin: authPassword,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          const userRole = (data.role || "SUPER_ADMIN") as AdminRole;
+          const roleDef = ROLE_DEFINITIONS[userRole] || ROLE_DEFINITIONS.SUPER_ADMIN;
+          found = {
+            id: data.user?.id || `usr-${Date.now()}`,
+            name: data.name || data.user?.name || cleanInput,
+            email: data.username || (cleanInput.includes("@") ? cleanInput : `${cleanInput}@cetas.co.id`),
+            role: userRole,
+            roleTitle: roleDef.title,
+            avatarColor: "bg-slate-700 text-white",
+            password: authPassword,
+            lastLogin: "Baru saja",
+            ...roleDef,
+          };
+        } else {
+          setAuthError(data.error || "Email/username atau password tidak cocok.");
+          return;
+        }
+      } catch {
+        setAuthError("Gagal menghubungi server autentikasi.");
+        return;
+      }
     }
 
     if (found) {
@@ -939,7 +991,7 @@ export default function AdminDashboardPage() {
         credentials: "include",
         body: JSON.stringify({
           username: found.email.toLowerCase().trim(),
-          pin: found.password,
+          pin: found.password || authPassword,
           syncStaffAccount: true,
           name: found.name,
           role: found.role,

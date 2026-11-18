@@ -169,6 +169,28 @@ export const INITIAL_STAFF_ACCOUNTS: StaffAccountRecord[] = [
     lastLogin: "Aktif",
     ...ROLE_DEFINITIONS.SUPER_ADMIN,
   },
+  {
+    id: "usr-1794868259060-jyk3",
+    name: "Riski",
+    email: "riski@cetas.co.id",
+    password: "090509",
+    role: "SUPER_ADMIN",
+    roleTitle: ROLE_DEFINITIONS.SUPER_ADMIN.title,
+    avatarColor: "bg-slate-700 text-white",
+    lastLogin: "Aktif",
+    ...ROLE_DEFINITIONS.SUPER_ADMIN,
+  },
+  {
+    id: "usr-1795015544003-jec4",
+    name: "MID TRANS",
+    email: "midtrans@cetas.co.id",
+    password: "211204",
+    role: "SUPER_ADMIN",
+    roleTitle: ROLE_DEFINITIONS.SUPER_ADMIN.title,
+    avatarColor: "bg-slate-700 text-white",
+    lastLogin: "Aktif",
+    ...ROLE_DEFINITIONS.SUPER_ADMIN,
+  },
 ];
 
 const STORAGE_SESSION_KEY = "cetas_admin_current_user_v2";

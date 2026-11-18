@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "crypto";
 import { getStaffStore, saveStaffStore } from "@/lib/cetas-store";
 import { StaffAccountRecord, ROLE_DEFINITIONS, AdminRole } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
+
+function hashPin(pin: string) {
+  return createHash("sha256").update(pin).digest("hex");
+}
 
 // GET: Ambil seluruh daftar staf resmi dari PostgreSQL database
 export async function GET() {
@@ -59,8 +64,9 @@ export async function POST(req: NextRequest) {
     const updated = [...staffList, newStaff];
     await saveStaffStore(updated);
 
-    // Optional: Upsert to User table for CETAS.SCORE judges compatibility
+    // Upsert to User table for CETAS.SCORE judges & session compatibility
     try {
+      const hashedPin = hashPin(newStaff.password);
       await prisma.$executeRawUnsafe(
         `INSERT INTO "User" ("id", "name", "username", "pinHash", "role", "status", "updatedAt")
          VALUES ($1, $2, $3, $4, $5, 'ACTIVE', CURRENT_TIMESTAMP)
@@ -69,7 +75,7 @@ export async function POST(req: NextRequest) {
         newStaff.id,
         newStaff.name,
         cleanEmail,
-        newStaff.password,
+        hashedPin,
         targetRole
       );
     } catch {}
@@ -115,6 +121,22 @@ export async function PUT(req: NextRequest) {
 
     const updatedList = staffList.map((s) => (s.id === id ? updatedStaff : s));
     await saveStaffStore(updatedList);
+
+    // Sync update to User table if present
+    try {
+      const hashedPin = hashPin(updatedStaff.password);
+      await prisma.$executeRawUnsafe(
+        `UPDATE "User"
+         SET "name" = $1, "username" = $2, "pinHash" = $3, "role" = $4, "updatedAt" = CURRENT_TIMESTAMP
+         WHERE "id" = $5 OR "username" = $6`,
+        updatedStaff.name,
+        updatedStaff.email.toLowerCase().trim(),
+        hashedPin,
+        updatedStaff.role,
+        id,
+        target.email.toLowerCase().trim()
+      );
+    } catch {}
 
     return NextResponse.json({ success: true, staff: updatedStaff });
   } catch (err: any) {
