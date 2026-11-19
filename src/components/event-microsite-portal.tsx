@@ -83,8 +83,8 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
   // Countdown timer state
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
 
-  // Voting state
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  // Voting state (default pilih tingkat pertama agar terisolasi per-tingkat)
+  const [selectedCategory, setSelectedCategory] = useState<string>("FIRST");
   const [voteSearch, setVoteSearch] = useState("");
   const [votingModalCandidate, setVotingModalCandidate] = useState<VoteCandidate | null>(null);
   const [voteAmount, setVoteAmount] = useState<number>(1);
@@ -120,8 +120,8 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
     amountPaid: number;
   } | null>(null);
 
-  // Leaderboard filter
-  const [leaderboardCategoryFilter, setLeaderboardCategoryFilter] = useState("ALL");
+  // Leaderboard filter (default pilih tingkat pertama agar terisolasi per-tingkat)
+  const [leaderboardCategoryFilter, setLeaderboardCategoryFilter] = useState("FIRST");
 
   // DOKU Checkout Modal State
   const [checkoutModal, setCheckoutModal] = useState<{
@@ -650,11 +650,20 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
       )
     : [];
 
+  const effectiveSelectedCategory =
+    selectedCategory === "FIRST"
+      ? (votingData?.categories?.[0]?.id || "ALL")
+      : selectedCategory;
+
+  const currentCategoryObj =
+    effectiveSelectedCategory !== "ALL"
+      ? votingData?.categories.find((cat) => cat.id === effectiveSelectedCategory)
+      : null;
+
   const filteredCandidates = allCandidates
     .filter((c) => {
-      if (selectedCategory !== "ALL") {
-        const catObj = votingData?.categories.find((cat) => cat.id === selectedCategory);
-        if (catObj && !catObj.candidates?.some((cand) => cand.id === c.id)) {
+      if (effectiveSelectedCategory !== "ALL") {
+        if (currentCategoryObj && !currentCategoryObj.candidates?.some((cand) => cand.id === c.id)) {
           return false;
         }
       }
@@ -673,19 +682,28 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
     .sort((a, b) => (b.totalVotes || 0) - (a.totalVotes || 0));
 
   const top3Podium = [...filteredCandidates].slice(0, 3);
-  const totalVotesCount = allCandidates.reduce((s, c) => s + (c.totalVotes || 0), 0);
+  const totalVotesCount = effectiveSelectedCategory === "ALL"
+    ? allCandidates.reduce((s, c) => s + (c.totalVotes || 0), 0)
+    : (currentCategoryObj?.candidates || []).reduce((s, c) => s + (c.totalVotes || 0), 0);
+
+  // Helper matching kategori fleksibel (e.g. "Tingkat SD/MI" vs "SD/MI")
+  const matchCat = (entryCat: string, targetCat: string) => {
+    if (!targetCat || targetCat === "ALL") return true;
+    const a = (entryCat || "").toLowerCase().replace(/tingkat\s*/g, "").trim();
+    const b = (targetCat || "").toLowerCase().replace(/tingkat\s*/g, "").trim();
+    return a === b || a.includes(b) || b.includes(a);
+  };
+
+  const effectiveLeaderboardCategory =
+    leaderboardCategoryFilter === "FIRST"
+      ? (getEffectiveRegistrationCategories(eventData)[0]?.name || "ALL")
+      : leaderboardCategoryFilter;
 
   // Manual Leaderboard Data
   const manualLeaderboard: ManualLeaderboardEntry[] = eventData.manualLeaderboard || [];
   const filteredLeaderboard = manualLeaderboard
     .filter((r) => r.isPublished !== false)
-    .filter((r) => {
-      if (leaderboardCategoryFilter === "ALL") return true;
-      return (
-        (r.category || r.level || "").toLowerCase().trim() ===
-        leaderboardCategoryFilter.toLowerCase().trim()
-      );
-    })
+    .filter((r) => matchCat(r.category || r.level || "", effectiveLeaderboardCategory))
     .sort((a, b) => a.rank - b.rank);
 
   const worldTheme = getEventWorldTheme(eventData.worldTheme);
@@ -1198,12 +1216,67 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                 </div>
 
                 <div className="text-right shrink-0">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold block">Total Suara Terkumpul</span>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                    {effectiveSelectedCategory === "ALL" ? "Total Suara Terkumpul" : `Total Suara ${currentCategoryObj?.title || ""}`}
+                  </span>
                   <span className="text-3xl font-black text-amber-400 font-mono">
                     {totalVotesCount.toLocaleString("id-ID")} <span className="text-xs text-slate-300 font-sans">Suara</span>
                   </span>
                 </div>
               </div>
+
+              {/* Category Filter Pills on Podium (Per Tingkat) */}
+              {votingData && votingData.categories.length > 1 && (
+                <div className="pt-1">
+                  <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                    <span className="text-xs font-bold text-slate-400 shrink-0 flex items-center gap-1">
+                      <Trophy className="h-3.5 w-3.5 text-amber-400" /> Pilih Tingkat:
+                    </span>
+                    {votingData.categories.map((cat) => {
+                      const isSelected = effectiveSelectedCategory === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          onClick={() => setSelectedCategory(cat.id)}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition shrink-0 flex items-center gap-1.5 ${
+                            isSelected
+                              ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-400/20 scale-105"
+                              : "bg-white/10 text-slate-300 hover:bg-white/20 border border-white/10"
+                          }`}
+                        >
+                          <span>🏆 {cat.title}</span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                              isSelected ? "bg-slate-900 text-amber-300" : "bg-white/10 text-slate-300"
+                            }`}
+                          >
+                            {cat.candidates?.length || 0} Tim
+                          </span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      onClick={() => setSelectedCategory("ALL")}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition shrink-0 flex items-center gap-1.5 ${
+                        effectiveSelectedCategory === "ALL"
+                          ? "bg-[#00D9FF] text-slate-950 shadow-md shadow-cyan-400/20 scale-105"
+                          : "bg-white/10 text-slate-300 hover:bg-white/20 border border-white/10"
+                      }`}
+                    >
+                      <span>🌐 Semua Tingkat</span>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                          effectiveSelectedCategory === "ALL"
+                            ? "bg-slate-900 text-[#00D9FF]"
+                            : "bg-white/10 text-slate-300"
+                        }`}
+                      >
+                        {allCandidates.length}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Championship Podium (Mimbar Kejuaraan 2 - 1 - 3, Tetap 3 Kolom di Smartphone) */}
               {top3Podium.length > 0 && (
@@ -1405,8 +1478,8 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   <button
                     onClick={() => setSelectedCategory("ALL")}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                      selectedCategory === "ALL"
-                        ? "bg-[#00D9FF] text-slate-950"
+                      effectiveSelectedCategory === "ALL"
+                        ? "bg-[#00D9FF] text-slate-950 font-black"
                         : "bg-white/5 text-slate-300 hover:bg-white/10"
                     }`}
                   >
@@ -1417,14 +1490,14 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                       key={cat.id}
                       onClick={() => setSelectedCategory(cat.id)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                        selectedCategory === cat.id
+                        effectiveSelectedCategory === cat.id
                           ? "bg-[#00D9FF] text-slate-950 font-black shadow-md"
                           : "bg-white/5 text-slate-300 hover:bg-white/10"
                       }`}
                     >
                       <span>{cat.title} ({cat.candidates?.length || 0})</span>
                       <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
-                        selectedCategory === cat.id
+                        effectiveSelectedCategory === cat.id
                           ? "bg-slate-950 text-cyan-300 font-bold"
                           : "bg-white/10 text-amber-300"
                       }`}>
@@ -1949,32 +2022,54 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                 Tabel rekapitulasi peringkat nilai akhir resmi dan penetapan gelar juara lomba LKBB. Diperbarui secara terverifikasi oleh tim rekap dan dewan juri.
               </p>
 
-              {/* Category Filter */}
+              {/* Category Filter Pills (Per Tingkat) */}
               <div className="pt-2 flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-slate-400">Filter Tingkat:</span>
+                <span className="text-xs font-bold text-slate-400">Pilih Tingkat:</span>
+                {getEffectiveRegistrationCategories(eventData).map((cat) => {
+                  const count = manualLeaderboard
+                    .filter((r) => r.isPublished !== false)
+                    .filter((r) => matchCat(r.category || r.level || "", cat.name)).length;
+                  const isSelected = matchCat(effectiveLeaderboardCategory, cat.name) && effectiveLeaderboardCategory !== "ALL";
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => setLeaderboardCategoryFilter(cat.name)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                        isSelected
+                          ? "bg-amber-400 text-slate-950 font-black shadow-md shadow-amber-400/20 scale-105"
+                          : "bg-white/10 text-slate-300 hover:bg-white/20"
+                      }`}
+                    >
+                      <span>🏆 {cat.name}</span>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                          isSelected ? "bg-slate-900 text-amber-300" : "bg-white/10 text-slate-300"
+                        }`}
+                      >
+                        {count} Juara
+                      </span>
+                    </button>
+                  );
+                })}
                 <button
                   onClick={() => setLeaderboardCategoryFilter("ALL")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                    leaderboardCategoryFilter === "ALL"
-                      ? "bg-amber-400 text-slate-950"
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    effectiveLeaderboardCategory === "ALL"
+                      ? "bg-[#00D9FF] text-slate-950 font-black shadow-md shadow-cyan-400/20 scale-105"
                       : "bg-white/10 text-slate-300 hover:bg-white/20"
                   }`}
                 >
-                  Semua ({manualLeaderboard.filter((r) => r.isPublished !== false).length})
-                </button>
-                {getEffectiveRegistrationCategories(eventData).map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => setLeaderboardCategoryFilter(cat.name)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                      leaderboardCategoryFilter === cat.name
-                        ? "bg-amber-400 text-slate-950"
-                        : "bg-white/10 text-slate-300 hover:bg-white/20"
+                  <span>🌐 Semua Tingkat</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                      effectiveLeaderboardCategory === "ALL"
+                        ? "bg-slate-900 text-[#00D9FF]"
+                        : "bg-white/10 text-slate-300"
                     }`}
                   >
-                    {cat.name}
-                  </button>
-                ))}
+                    {manualLeaderboard.filter((r) => r.isPublished !== false).length}
+                  </span>
+                </button>
               </div>
             </div>
 
@@ -1985,7 +2080,9 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   <div className="w-16 h-16 rounded-full bg-white/5 text-amber-400 flex items-center justify-center mx-auto text-2xl">
                     🏆
                   </div>
-                  <h4 className="text-base font-black text-white">Klasemen Belum Dirilis</h4>
+                  <h4 className="text-base font-black text-white">
+                    Klasemen Nilai {effectiveLeaderboardCategory !== "ALL" ? effectiveLeaderboardCategory : ""} Belum Dirilis
+                  </h4>
                   <p className="text-xs text-slate-400 max-w-md mx-auto">
                     Dewan juri dan panitia sedang merekapitulasi nilai akhir. Hasil juara resmi akan dipublikasikan di sini segera setelah perlombaan selesai.
                   </p>

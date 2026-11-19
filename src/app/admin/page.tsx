@@ -1612,10 +1612,17 @@ export default function AdminDashboardPage() {
   // Manual Leaderboard Handlers (Admin Input Hasil Juara & Nilai Akhir)
   const handleAddLeaderboardRow = (customAward?: string) => {
     const defaultCat =
+      (leaderboardFilterCategory !== "ALL" ? leaderboardFilterCategory : null) ||
       selectedEvent?.registrationCategories?.[0]?.name ||
       (selectedEvent?.categoryOptions && selectedEvent.categoryOptions[0]) ||
       "Tingkat SMP/MTs";
-    const nextRank = manualLeaderboardEntries.length + 1;
+
+    // Hitung peringkat juara secara terisolasi per-tingkatan
+    const existingInCat = manualLeaderboardEntries.filter(
+      (r) => (r.category || r.level || "").toLowerCase().trim() === defaultCat.toLowerCase().trim()
+    );
+    const nextRank = existingInCat.length + 1;
+
     const defaultAward =
       customAward ||
       (nextRank === 1
