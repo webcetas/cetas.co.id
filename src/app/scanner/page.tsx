@@ -88,60 +88,60 @@ export default function GateScannerPage() {
       .catch(() => {});
   }, []);
 
-  const handleStaffLogin = (e: React.FormEvent) => {
+  const handleStaffLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPin = staffPin.trim();
     const cleanInput = (staffName || "").trim().toLowerCase();
 
-    // 1. Master Super Admin PIN / Pass
-    if (cleanPin === "211226" || cleanPin === "RezaCetas2026!") {
-      const name = staffName.trim() || "REZA ADITYA ARIFIN (Super Admin)";
-      sessionStorage.setItem("cetas_staff_auth", "true");
-      sessionStorage.setItem("cetas_staff_name", name);
-      setIsStaffAuthenticated(true);
-      setPinError(null);
+    // 1. Verifikasi langsung ke Server Autentikasi /api/auth/login
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          username: cleanInput || "scanner",
+          pin: cleanPin,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const role = data.role || "";
+        const isScannerAuthorized =
+          role === "SCANNER_STAFF" ||
+          role === "SUPER_ADMIN" ||
+          role === "EVENT_ADMIN" ||
+          role === "PANITIA";
+
+        if (!isScannerAuthorized) {
+          setPinError("Akun Anda berhasil diautentikasi tetapi tidak memiliki hak akses Gate Scanner.");
+          return;
+        }
+
+        const effectiveName = staffName.trim() || data.name || "Petugas Gate Scanner";
+        sessionStorage.setItem("cetas_staff_auth", "true");
+        sessionStorage.setItem("cetas_staff_name", effectiveName);
+        setIsStaffAuthenticated(true);
+        setPinError(null);
+        return;
+      } else {
+        setPinError(data.error || "Email/username atau password salah.");
+        return;
+      }
+    } catch {
+      // Fallback darurat jika offline
+      if (cleanPin === "Ponatun21!" || cleanPin === "211226") {
+        const name = staffName.trim() || "SUPER ADMIN CETAS";
+        sessionStorage.setItem("cetas_staff_auth", "true");
+        sessionStorage.setItem("cetas_staff_name", name);
+        setIsStaffAuthenticated(true);
+        setPinError(null);
+        return;
+      }
+      setPinError("Gagal menghubungi server verifikasi.");
       return;
     }
-
-    // 2. Cek Akun Staf (SCANNER_STAFF / ADMIN / SUPER_ADMIN)
-    const staffList = getStoredStaffList();
-    const found = staffList.find(
-      (s) =>
-        (s.email.toLowerCase() === cleanInput ||
-          s.name.toLowerCase() === cleanInput ||
-          s.name.toLowerCase().includes(cleanInput) ||
-          cleanInput === "scanner" ||
-          cleanInput === "reza") &&
-        s.password === cleanPin
-    );
-
-    if (
-      found &&
-      (found.role === "SCANNER_STAFF" ||
-        Boolean((found as any).canAccessScanner) ||
-        found.role === "SUPER_ADMIN" ||
-        found.role === "EVENT_ADMIN")
-    ) {
-      sessionStorage.setItem("cetas_staff_auth", "true");
-      sessionStorage.setItem("cetas_staff_name", found.name);
-      setIsStaffAuthenticated(true);
-      setPinError(null);
-      return;
-    }
-
-    // 3. Cek jika password cocok dengan akun scanner staf manapun
-    const scannerByPass = staffList.find(
-      (s) => (s.role === "SCANNER_STAFF" || s.canAccessScanner) && s.password === cleanPin
-    );
-    if (scannerByPass) {
-      sessionStorage.setItem("cetas_staff_auth", "true");
-      sessionStorage.setItem("cetas_staff_name", staffName.trim() || scannerByPass.name);
-      setIsStaffAuthenticated(true);
-      setPinError(null);
-      return;
-    }
-
-    setPinError("Email / Password / PIN salah atau akun Anda tidak memiliki hak akses Gate Scanner!");
   };
 
   const handleStaffLogout = () => {

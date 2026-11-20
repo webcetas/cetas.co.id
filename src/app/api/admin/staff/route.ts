@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash } from "crypto";
 import { getStaffStore, saveStaffStore } from "@/lib/cetas-store";
 import { StaffAccountRecord, ROLE_DEFINITIONS, AdminRole } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
-
-function hashPin(pin: string) {
-  return createHash("sha256").update(pin).digest("hex");
-}
 
 // GET: Ambil seluruh daftar staf resmi dari PostgreSQL database
 export async function GET() {
@@ -21,7 +16,7 @@ export async function GET() {
   }
 }
 
-// POST: Tambah akun staf baru ke database PostgreSQL
+// POST: Tambah akun staf baru ke database PostgreSQL (Password Real Tanpa Hash)
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -35,6 +30,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = email.toLowerCase().trim();
+    const cleanPassword = String(password).trim();
     const staffList = await getStaffStore();
 
     if (staffList.some((s) => s.email.toLowerCase().trim() === cleanEmail)) {
@@ -51,7 +47,7 @@ export async function POST(req: NextRequest) {
       id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: name.trim(),
       email: cleanEmail,
-      password: String(password).trim(),
+      password: cleanPassword, // Password real (tidak di-hash)
       role: targetRole,
       roleTitle: roleDef.title,
       avatarColor: "bg-slate-700 text-white",
@@ -64,21 +60,22 @@ export async function POST(req: NextRequest) {
     const updated = [...staffList, newStaff];
     await saveStaffStore(updated);
 
-    // Upsert to User table for CETAS.SCORE judges & session compatibility
+    // Sinkronkan ke tabel User (Postgres) dengan password real langsung
     try {
-      const hashedPin = hashPin(newStaff.password);
       await prisma.$executeRawUnsafe(
         `INSERT INTO "User" ("id", "name", "username", "pinHash", "role", "status", "updatedAt")
          VALUES ($1, $2, $3, $4, $5, 'ACTIVE', CURRENT_TIMESTAMP)
          ON CONFLICT ("username")
-         DO UPDATE SET "name" = EXCLUDED."name", "pinHash" = EXCLUDED."pinHash", "role" = EXCLUDED."role", "updatedAt" = CURRENT_TIMESTAMP`,
+         DO UPDATE SET "name" = EXCLUDED."name", "pinHash" = EXCLUDED."pinHash", "role" = EXCLUDED."role", "status" = 'ACTIVE', "updatedAt" = CURRENT_TIMESTAMP`,
         newStaff.id,
         newStaff.name,
         cleanEmail,
-        hashedPin,
+        cleanPassword,
         targetRole
       );
-    } catch {}
+    } catch (dbErr) {
+      console.warn("Failed to sync new staff to User table:", dbErr);
+    }
 
     return NextResponse.json({ success: true, staff: newStaff });
   } catch (err: any) {
@@ -87,7 +84,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// PUT: Perbarui data akun staf di database
+// PUT: Perbarui data akun staf di database (Password Real Tanpa Hash)
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
@@ -106,12 +103,13 @@ export async function PUT(req: NextRequest) {
 
     const targetRole = (role || target.role) as AdminRole;
     const roleDef = ROLE_DEFINITIONS[targetRole] || ROLE_DEFINITIONS[target.role];
+    const updatedPassword = password !== undefined ? String(password).trim() : target.password;
 
     const updatedStaff: StaffAccountRecord = {
       ...target,
       name: name !== undefined ? name.trim() : target.name,
       email: email !== undefined ? email.toLowerCase().trim() : target.email,
-      password: password !== undefined ? String(password).trim() : target.password,
+      password: updatedPassword, // Password real (tidak di-hash)
       role: targetRole,
       roleTitle: roleDef.title,
       assignedEventId: assignedEventId !== undefined ? assignedEventId : target.assignedEventId,
@@ -122,21 +120,22 @@ export async function PUT(req: NextRequest) {
     const updatedList = staffList.map((s) => (s.id === id ? updatedStaff : s));
     await saveStaffStore(updatedList);
 
-    // Sync update to User table if present
+    // Sync update ke User table dengan password real langsung
     try {
-      const hashedPin = hashPin(updatedStaff.password);
       await prisma.$executeRawUnsafe(
         `UPDATE "User"
-         SET "name" = $1, "username" = $2, "pinHash" = $3, "role" = $4, "updatedAt" = CURRENT_TIMESTAMP
+         SET "name" = $1, "username" = $2, "pinHash" = $3, "role" = $4, "status" = 'ACTIVE', "updatedAt" = CURRENT_TIMESTAMP
          WHERE "id" = $5 OR "username" = $6`,
         updatedStaff.name,
         updatedStaff.email.toLowerCase().trim(),
-        hashedPin,
+        updatedPassword,
         updatedStaff.role,
         id,
         target.email.toLowerCase().trim()
       );
-    } catch {}
+    } catch (dbErr) {
+      console.warn("Failed to update staff in User table:", dbErr);
+    }
 
     return NextResponse.json({ success: true, staff: updatedStaff });
   } catch (err: any) {
@@ -166,25 +165,36 @@ export async function DELETE(req: NextRequest) {
     const target = staffList.find((s) => s.id === id);
 
     if (!target) {
-      return NextResponse.json({ success: false, error: "Akun tidak ditemukan di database." }, { status: 404 });
+      // Pastikan juga dibersihkan dari User table jika tersisa
+      try {
+        await prisma.$executeRawUnsafe(
+          `DELETE FROM "User" WHERE "id" = $1`,
+          id
+        );
+      } catch {}
+      return NextResponse.json({ success: false, error: "Akun tidak ditemukan di daftar staf." }, { status: 404 });
     }
 
-    // 1. Hapus permanen dari PostgreSQL CetasStore
+    const targetEmail = target.email.toLowerCase().trim();
+
+    // 1. Hapus permanen dari PostgreSQL CetasStore (cetas_staff_list_v1)
     const filteredList = staffList.filter((s) => s.id !== id);
     await saveStaffStore(filteredList);
 
-    // 2. Hapus juga dari PostgreSQL User table jika ada
+    // 2. Hapus permanen dari PostgreSQL User table
     try {
       await prisma.$executeRawUnsafe(
         `DELETE FROM "User" WHERE "id" = $1 OR "username" = $2`,
         id,
-        target.email.toLowerCase().trim()
+        targetEmail
       );
-    } catch {}
+    } catch (err) {
+      console.warn("Failed to delete user from User table:", err);
+    }
 
     return NextResponse.json({
       success: true,
-      message: `Akun '${target.name}' (${target.email}) telah dihapus permanen dari database. Akun tidak dapat digunakan untuk login lagi.`,
+      message: `Akun '${target.name}' (${target.email}) telah dihapus permanen dari database. Akun ini tidak dapat digunakan untuk login lagi.`,
       deletedId: id,
     });
   } catch (err: any) {

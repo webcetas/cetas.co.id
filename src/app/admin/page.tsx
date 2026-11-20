@@ -747,6 +747,10 @@ export default function AdminDashboardPage() {
               };
               saveAdminSession(fullSession);
               return fullSession;
+            } else if (prev.email.toLowerCase() !== "cetasgrup@gmail.com") {
+              // Jika akun staf ini sudah dihapus dari server database, segera batalkan sesi dan logout!
+              clearAdminSession();
+              return null;
             }
             return prev;
           });
@@ -875,130 +879,69 @@ export default function AdminDashboardPage() {
     setAuthError(null);
 
     const cleanInput = authEmail.toLowerCase().trim();
-    const cleanInputNoSpace = cleanInput.replace(/\s+/g, "");
-    const isMasterPassword =
-      authPassword === "Ponatun21!" ||
-      authPassword === "RezaCetas2026!" ||
-      authPassword === "211226";
 
-    const matchStaff = (u: StaffAccountRecord) => {
-      const uEmail = (u.email || "").toLowerCase().trim();
-      const uEmailPrefix = uEmail.split("@")[0];
-      const uName = (u.name || "").toLowerCase().trim();
-      const uNameNoSpace = uName.replace(/\s+/g, "");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          username: cleanInput,
+          pin: authPassword,
+        }),
+      });
 
-      const emailOrNameMatches =
-        uEmail === cleanInput ||
-        uEmailPrefix === cleanInput ||
-        uName === cleanInput ||
-        uNameNoSpace === cleanInputNoSpace ||
-        (cleanInput === "admin" && (uEmail === "cetasgrup@gmail.com" || u.role === "SUPER_ADMIN")) ||
-        (cleanInput === "reza" && uEmail === "cetasgrup@gmail.com");
+      const data = await res.json();
 
-      if (!emailOrNameMatches) return false;
-
-      const passwordMatches =
-        u.password === authPassword ||
-        (isMasterPassword && (u.role === "SUPER_ADMIN" || uEmail === "cetasgrup@gmail.com"));
-
-      return passwordMatches;
-    };
-
-    // 1. Cari akun di staffList yang bersumber dari database PostgreSQL
-    let found = staffList.find(matchStaff);
-
-    // 2. Cek di INITIAL_STAFF_ACCOUNTS sebagai fallback lokal
-    if (!found) {
-      found = INITIAL_STAFF_ACCOUNTS.find(matchStaff);
-    }
-
-    // 3. Fallback server jika belum terhidrasi di state client
-    if (!found) {
-      try {
-        const res = await fetch("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            username: cleanInput,
-            pin: authPassword,
-          }),
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          const userRole = (data.role || "SUPER_ADMIN") as AdminRole;
-          const roleDef = ROLE_DEFINITIONS[userRole] || ROLE_DEFINITIONS.SUPER_ADMIN;
-          found = {
-            id: data.user?.id || `usr-${Date.now()}`,
-            name: data.name || data.user?.name || cleanInput,
-            email: data.username || (cleanInput.includes("@") ? cleanInput : `${cleanInput}@cetas.co.id`),
-            role: userRole,
-            roleTitle: roleDef.title,
-            avatarColor: "bg-slate-700 text-white",
-            password: authPassword,
-            lastLogin: "Baru saja",
-            ...roleDef,
-          };
-        } else {
-          setAuthError(data.error || "Email/username atau password tidak cocok.");
-          return;
-        }
-      } catch {
-        setAuthError("Gagal menghubungi server autentikasi.");
+      if (!res.ok || !data.success) {
+        setAuthError(data.error || "Email/username atau password tidak cocok.");
         return;
       }
-    }
 
-    if (found) {
+      // Cari metadata staf dari staffList jika tersedia
+      const matched = staffList.find(
+        (s) => s.email.toLowerCase().trim() === (data.username || "").toLowerCase().trim()
+      );
+
+      const userRole = (data.role || matched?.role || "SUPER_ADMIN") as AdminRole;
+      const roleDef = ROLE_DEFINITIONS[userRole] || ROLE_DEFINITIONS.SUPER_ADMIN;
+
       const userSession: AdminUser = {
-        id: found.id,
-        name: found.name,
-        email: found.email,
-        role: found.role,
-        roleTitle: ROLE_DEFINITIONS[found.role]?.title || "Petugas Cetas",
-        avatarColor: found.avatarColor || "bg-slate-700 text-white",
+        id: data.user?.id || matched?.id || `usr-${Date.now()}`,
+        name: data.name || data.user?.name || matched?.name || cleanInput,
+        email: data.username || data.user?.username || matched?.email || cleanInput,
+        role: userRole,
+        roleTitle: roleDef.title,
+        avatarColor: matched?.avatarColor || "bg-slate-700 text-white",
         lastLogin: "Baru saja",
-        assignedEventId: found.assignedEventId,
-        assignedEventTitle: found.assignedEventTitle,
-        ...(ROLE_DEFINITIONS[found.role] || {}),
+        assignedEventId: matched?.assignedEventId,
+        assignedEventTitle: matched?.assignedEventTitle,
+        ...roleDef,
       };
+
       setCurrentUser(userSession);
       saveAdminSession(userSession);
       setAuthError(null);
 
       // Auto-navigasi sesuai wewenang role:
-      if (found.role === "PROD_ADMIN") {
+      if (userSession.role === "PROD_ADMIN") {
         setActiveTab("PRODUCTION");
-      } else if (found.role === "FINANCE_ADMIN") {
+      } else if (userSession.role === "FINANCE_ADMIN") {
         setActiveTab("FINANCES");
-      } else if (found.role === "SCANNER_STAFF") {
+      } else if (userSession.role === "SCANNER_STAFF") {
         setActiveTab("EVENTS");
         setEventSubTab("ATTENDEES");
-      } else if (found.role === "EVENT_ADMIN" || found.role === "PANITIA") {
+      } else if (userSession.role === "EVENT_ADMIN" || userSession.role === "PANITIA") {
         setActiveTab("EVENTS");
-        if (found.assignedEventId) {
-          setSelectedEventId(found.assignedEventId);
-          setSelectedVoteEventId(found.assignedEventId);
+        if (userSession.assignedEventId) {
+          setSelectedEventId(userSession.assignedEventId);
+          setSelectedVoteEventId(userSession.assignedEventId);
         }
       } else {
         setActiveTab("EVENTS");
       }
-
-      // Sync HTTP-only JWT cookie for protected server routes
-      fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          username: found.email.toLowerCase().trim(),
-          pin: found.password || authPassword,
-          syncStaffAccount: true,
-          name: found.name,
-          role: found.role,
-        }),
-      }).catch(() => {});
-    } else {
-      setAuthError("Email atau password tidak cocok, atau akun telah dinonaktifkan permanen oleh Super Admin.");
+    } catch (err: any) {
+      setAuthError("Gagal menghubungi server autentikasi: " + err.message);
     }
   };
 
