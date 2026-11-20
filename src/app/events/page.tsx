@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { formatRupiah, formatDate } from "@/lib/utils";
 import { createTicketQRString, generateQRCodeDataUrl } from "@/lib/ticket-security";
-import { DokuPaymentModal } from "@/components/doku-payment-modal";
+import { DanaPaymentModal } from "@/components/dana-payment-modal";
 import {
   INITIAL_UNIFIED_EVENTS,
   DEFAULT_MASCOT_URL,
@@ -563,7 +563,7 @@ export default function EventsPage() {
                   className="rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold px-6 py-2.5 text-xs shadow-md shadow-blue-500/25 transition active:scale-95 flex items-center gap-1.5"
                 >
                   <ShieldCheck className="h-4 w-4" />
-                  {isBuying ? "Memproses..." : "Bayar via DOKU (QRIS / E-Wallet)"}
+                  {isBuying ? "Memproses..." : "Bayar via DANA"}
                 </button>
               </div>
             </form>
@@ -673,9 +673,9 @@ export default function EventsPage() {
         </div>
       )}
 
-      {/* Hosted DOKU Checkout modal */}
+      {/* DANA Widget Payment Modal */}
       {simulatorData && selectedTier && (
-        <DokuPaymentModal
+        <DanaPaymentModal
           isOpen={!!simulatorData}
           orderNumber={simulatorData.orderNumber}
           grossAmount={simulatorData.grossAmount}

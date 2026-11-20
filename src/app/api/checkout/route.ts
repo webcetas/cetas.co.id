@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { createDokuPayment } from "@/lib/doku";
+import { createDanaPayment } from "@/lib/dana";
 import {
   validateAndCalculateItems,
   createOrderRecord,
@@ -18,7 +18,7 @@ const checkoutSchema = z.object({
     .string()
     .optional()
     .transform((val) => (val && val.trim().length >= 8 ? val.trim() : "081234567890")),
-  paymentMethod: z.enum(["QRIS", "CHECKOUT"]).optional().default("CHECKOUT"),
+  paymentMethod: z.string().optional().default("DANA"),
   ovoPhoneNumber: z.string().optional(),
   items: z
     .array(
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       step: "ORDER_CREATED",
       orderNumber,
       amountExpected: totalAmount,
-      message: `Order created for ${validatedData.orderType}`,
+      message: `Order created for ${validatedData.orderType} via DANA Widget`,
     });
 
     // 3. Jika transaksi gratis (Rp0), langsung selesaikan secara atomik di database
@@ -96,9 +96,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 4. Create a hosted DOKU Checkout session. Customers choose from the
-    // payment methods enabled for this merchant in the DOKU dashboard.
-    const dokuResult = await createDokuPayment({
+    // 4. Inisiasi pembayaran via DANA Widget (Direct Debit & App Redirection)
+    const danaResult = await createDanaPayment({
       orderId: orderNumber,
       grossAmount: totalAmount,
       customerDetails: {
@@ -115,7 +114,7 @@ export async function POST(req: NextRequest) {
       description: `CETAS ${validatedData.orderType} - ${orderNumber}`,
     });
 
-    // 5. Save the order as PENDING before returning the hosted payment URL.
+    // 5. Simpan pesanan ke database sebagai PENDING dengan gateway DANA
     await createOrderRecord({
       orderNumber,
       orderType: validatedData.orderType,
@@ -123,26 +122,27 @@ export async function POST(req: NextRequest) {
       customerEmail: validatedData.customerEmail,
       customerPhone: validatedData.customerPhone,
       totalAmount,
-      paymentGateway: "DOKU",
-      paymentMethod: "DOKU_CHECKOUT",
+      paymentGateway: "DANA",
+      paymentMethod: "DANA_WIDGET",
       items: verifiedItems,
       metadata: {
-        dokuRequestId: dokuResult.requestId,
-        dokuSessionId: dokuResult.sessionId,
-        dokuPaymentUrl: dokuResult.paymentUrl,
-        expiredAt: dokuResult.expiredAt,
-        paymentMethodTypes: dokuResult.paymentMethodTypes,
+        danaRequestId: danaResult.requestId,
+        danaPaymentUrl: danaResult.paymentUrl,
+        danaDeepLinkUrl: danaResult.deepLinkUrl,
+        expiredAt: danaResult.expiredAt,
+        referenceNo: danaResult.referenceNo,
       },
     });
 
     return NextResponse.json({
       success: true,
       orderNumber,
-      paymentGateway: "DOKU",
-      paymentMethod: "CHECKOUT",
+      paymentGateway: "DANA",
+      paymentMethod: "DANA_WIDGET",
       grossAmount: totalAmount,
-      paymentUrl: dokuResult.paymentUrl,
-      expiredAt: dokuResult.expiredAt,
+      paymentUrl: danaResult.paymentUrl,
+      deepLinkUrl: danaResult.deepLinkUrl,
+      expiredAt: danaResult.expiredAt,
     });
   } catch (error: any) {
     console.error("[Checkout API Error]:", error?.message);

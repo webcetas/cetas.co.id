@@ -17,7 +17,7 @@ import {
   Eye,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
-import { DokuPaymentModal } from "@/components/doku-payment-modal";
+import { DanaPaymentModal } from "@/components/dana-payment-modal";
 import {
   INITIAL_UNIFIED_PRODUCTS,
   UnifiedProduct,
@@ -616,7 +616,7 @@ export default function ProductionPage() {
 
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <div className="text-[10px] text-slate-500">Total Tagihan (DOKU Checkout)</div>
+                  <div className="text-[10px] text-slate-500">Total Tagihan (DANA Widget)</div>
                   <div className="text-base font-black text-blue-700">
                     {formatRupiah(cartTotal)}
                   </div>
@@ -627,7 +627,7 @@ export default function ProductionPage() {
                   className="rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 disabled:opacity-50 text-white font-bold px-6 py-2.5 text-xs shadow-md shadow-red-500/25 transition active:scale-95 flex items-center gap-1.5"
                 >
                   <ShieldCheck className="h-4 w-4" />
-                  {isProcessing ? "Menyiapkan Invoice..." : "Bayar via DOKU (QRIS / E-Wallet)"}
+                  {isProcessing ? "Menyiapkan Invoice..." : "Bayar via DANA"}
                 </button>
               </div>
             </form>
@@ -635,9 +635,9 @@ export default function ProductionPage() {
         </div>
       )}
 
-      {/* DOKU Gateway Modal (QRIS & E-Wallet) */}
+      {/* DANA Gateway Modal (Widget & E-Wallet) */}
       {simulatorData && (
-        <DokuPaymentModal
+        <DanaPaymentModal
           isOpen={!!simulatorData}
           orderNumber={simulatorData.orderNumber}
           grossAmount={simulatorData.grossAmount}

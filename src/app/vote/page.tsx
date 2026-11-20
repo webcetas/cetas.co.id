@@ -36,7 +36,7 @@ import {
   Filter,
 } from "lucide-react";
 import { formatRupiah, formatDate } from "@/lib/utils";
-import { DokuPaymentModal } from "@/components/doku-payment-modal";
+import { DanaPaymentModal } from "@/components/dana-payment-modal";
 import { playVoteNotificationSound } from "@/lib/sound";
 import { getEventTheme, EventThemePreset } from "@/lib/event-theme";
 import { createTicketQRString, generateQRCodeDataUrl } from "@/lib/ticket-security";
@@ -317,7 +317,7 @@ function VotePageContent() {
         isOpenOnlineRegistration: false,
         quotaRemaining: 0,
         registrationCategories: [],
-        facilities: ["Bilik Voting Digital", "Verifikasi DOKU Gateway Realtime"],
+        facilities: ["Bilik Voting Digital", "Verifikasi DANA Widget Realtime"],
         manualLeaderboard: [],
         slug: ev.eventId,
       });
@@ -1060,7 +1060,7 @@ function VotePageContent() {
                         Klasemen Suara Terfavorit: {isAllCategories ? "Semua Tingkat" : (selectedCategoryObj?.title || activeEvent.title)}
                       </h2>
                       <p className="text-xs text-slate-300">
-                        Peringkat real-time dihitung otomatis setiap suara voting terverifikasi lunas di DOKU Checkout.
+                        Peringkat real-time dihitung otomatis setiap suara voting terverifikasi lunas via DANA Widget.
                       </p>
                     </div>
 
@@ -1654,7 +1654,7 @@ function VotePageContent() {
                                   className={`w-full py-2.5 px-4 rounded-xl text-xs font-black text-white shadow-md flex items-center justify-center gap-1.5 transition active:scale-95 ${activeTheme.buttonClass}`}
                                 >
                                   <Heart className="h-4 w-4" />
-                                  Vote Sekarang (QRIS DOKU)
+                                  Vote Sekarang via DANA
                                 </button>
                               </div>
                             </div>
@@ -2393,7 +2393,7 @@ function VotePageContent() {
                     disabled={isBuyingTicket}
                     className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-extrabold text-xs shadow-md transition"
                   >
-                    {isBuyingTicket ? "Memproses..." : "Bayar Tiket (QRIS DOKU / E-Wallet) →"}
+                    {isBuyingTicket ? "Memproses..." : "Bayar Tiket via DANA →"}
                   </button>
                 </div>
               </div>
@@ -2462,16 +2462,14 @@ function VotePageContent() {
         </div>
       )}
 
-      {/* Hosted DOKU Checkout modal */}
-      <DokuPaymentModal
+      {/* DANA Widget Payment Modal */}
+      <DanaPaymentModal
         isOpen={Boolean(simulatorData)}
         onClose={() => setSimulatorData(null)}
         orderNumber={simulatorData?.orderNumber || ""}
         grossAmount={simulatorData?.grossAmount || 0}
         customerName={simulatorData?.customerName || ""}
         paymentUrl={(simulatorData as any)?.invoiceUrl}
-        qrDataUrl={(simulatorData as any)?.qrDataUrl}
-        qrContent={(simulatorData as any)?.qrContent}
         successTitle={
           simulatorData?.orderType === "VOTE"
             ? `${simulatorData?.voteCount || voteCount} Vote Telah Berhasil Ditambahkan!`
@@ -2479,7 +2477,7 @@ function VotePageContent() {
         }
         successSubtitle={
           simulatorData?.orderType === "VOTE"
-            ? `Selamat! ${simulatorData?.voteCount || voteCount} suara untuk #${simulatorData?.candidate?.candidateNumber || ""} ${simulatorData?.candidate?.name || ""} telah terverifikasi resmi oleh DOKU Checkout dan langsung masuk ke leaderboard realtime.`
+            ? `Selamat! ${simulatorData?.voteCount || voteCount} suara untuk #${simulatorData?.candidate?.candidateNumber || ""} ${simulatorData?.candidate?.name || ""} telah terverifikasi resmi via DANA dan langsung masuk ke leaderboard realtime.`
             : `E-tiket resmi acara telah terbit dan siap digunakan.`
         }
         onSuccess={async (verifiedTickets?: any[]) => {

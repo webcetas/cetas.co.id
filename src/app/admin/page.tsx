@@ -6091,7 +6091,7 @@ export default function AdminDashboardPage() {
                           Kategori & Peserta Voting
                         </h3>
                         <p className="text-xs text-slate-500 mt-1">
-                          Atur kategori (misal: SMP, SMA, Purna) dan daftarkan peserta di masing-masing kategori. Pembayaran langsung via DOKU QRIS & E-Wallet.
+                          Atur kategori (misal: SMP, SMA, Purna) dan daftarkan peserta di masing-masing kategori. Pembayaran langsung via DANA Widget &amp; E-Wallet.
                         </p>
                       </div>
 
@@ -6433,7 +6433,7 @@ export default function AdminDashboardPage() {
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
                       <span className="text-[10px] font-bold text-slate-400 uppercase">Metode Bayar Otomatis</span>
                       <div className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                        DOKU Direct QRIS &amp; E-Wallet
+                        DANA Widget &amp; E-Wallet
                       </div>
                     </div>
                   </div>
@@ -6646,7 +6646,7 @@ export default function AdminDashboardPage() {
                         Laporan Keuangan &amp; Arus Kas: {selectedEvent.title}
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Transparansi seluruh pendapatan tiket, voting, kuota, dan transaksi DOKU Gateway untuk event ini.
+                        Transparansi seluruh pendapatan tiket, voting, kuota, dan transaksi DANA Gateway untuk event ini.
                       </p>
                     </div>
 
@@ -6678,7 +6678,7 @@ export default function AdminDashboardPage() {
                         {formatRupiah(effectiveCurrentEventTotalRevenue)}
                       </div>
                       <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
-                        100% Settlement DOKU Masuk
+                        100% Settlement DANA Masuk
                       </div>
                     </div>
 
@@ -6760,10 +6760,10 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  {/* Transaksi Pembayaran DOKU Terbaru untuk Event Ini */}
+                  {/* Transaksi Pembayaran DANA Terbaru untuk Event Ini */}
                   <div className="space-y-3">
                     <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                      Daftar Transaksi Pembayaran DOKU Terverifikasi (PAID)
+                      Daftar Transaksi Pembayaran DANA Terverifikasi (PAID)
                     </h4>
                     <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
                       <table className="w-full text-left text-xs">
@@ -6793,7 +6793,7 @@ export default function AdminDashboardPage() {
                                 <td className="p-3.5 text-slate-500">{ord.customerPhone || ord.customerEmail || "-"}</td>
                                 <td className="p-3.5">
                                   <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">
-                                    {ord.paymentChannel || "DOKU"}
+                                    {ord.paymentChannel || "DANA"}
                                   </span>
                                 </td>
                                 <td className="p-3.5 text-slate-500">{formatDateTime(ord.createdAt)}</td>
@@ -7287,7 +7287,7 @@ export default function AdminDashboardPage() {
                 {formatRupiah(effectiveTotalOmzet)}
               </div>
               <div className="text-[11px] text-emerald-600 font-semibold mt-1">
-                ✓ Dana bersih terverifikasi DOKU
+                ✓ Saldo terverifikasi DANA
               </div>
             </div>
 
@@ -7403,12 +7403,12 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Tabel Riwayat Transaksi Lunas DOKU */}
+          {/* Tabel Riwayat Transaksi Lunas DANA */}
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-sm">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <h4 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <Ticket className="h-4 w-4 text-blue-500" />
-                Riwayat Transaksi Paid DOKU Gateway (Terbaru)
+                Riwayat Transaksi Paid DANA Gateway (Terbaru)
               </h4>
               <span className="text-xs text-slate-400">
                 {globalRecentOrders.length} transaksi tercatat
@@ -7457,7 +7457,7 @@ export default function AdminDashboardPage() {
                         </td>
                         <td className="p-3.5">
                           <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold text-[10px] text-slate-700 dark:text-slate-300">
-                            {ord.paymentChannel || "DOKU"}
+                            {ord.paymentChannel || "DANA"}
                           </span>
                         </td>
                         <td className="p-3.5">
@@ -7774,8 +7774,8 @@ export default function AdminDashboardPage() {
               },
               {
                 time: "15 menit lalu",
-                action: "DOKU_SETTLEMENT",
-                detail: "Pembayaran paket suara voting diverifikasi otomatis via DOKU Payment Gateway (QRIS/E-Wallet).",
+                action: "DANA_SETTLEMENT",
+                detail: "Pembayaran paket suara voting diverifikasi otomatis via DANA Payment Gateway (Widget/E-Wallet).",
               },
             ].map((log, idx) => (
               <div
@@ -7951,7 +7951,7 @@ export default function AdminDashboardPage() {
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                        Murni hasil voting publik via DOKU Payment Gateway (Tidak dapat diedit atau dimanipulasi manual)
+                        Murni hasil voting publik via DANA Payment Gateway (Tidak dapat diedit atau dimanipulasi manual)
                       </div>
                     </div>
                   </div>

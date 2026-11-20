@@ -40,7 +40,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { formatRupiah, formatDate } from "@/lib/utils";
-import { DokuPaymentModal } from "@/components/doku-payment-modal";
+import { DanaPaymentModal } from "@/components/dana-payment-modal";
 import { EventBgmPlayer } from "@/components/event-bgm-player";
 import { playVoteNotificationSound } from "@/lib/sound";
 import { getEventTheme } from "@/lib/event-theme";
@@ -292,7 +292,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
     setVoteAmount(5);
   };
 
-  // DOKU Checkout Handlers (Integrated with /api/checkout & DOKU Payment Gateway)
+  // DANA Checkout Handlers (Integrated with /api/checkout & DANA Widget Gateway)
   const handleOpenVoteCheckout = async (candidate: VoteCandidate, count: number) => {
     if (!voterName || !voterWhatsapp) {
       alert("Mohon isi Nama Pemilih dan Nomor WhatsApp Anda terlebih dahulu.");
@@ -328,7 +328,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || "Gagal membuat transaksi vote DOKU");
+        throw new Error(data.message || "Gagal membuat transaksi vote DANA");
       }
 
       setCheckoutModal({
@@ -351,7 +351,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
         ],
       });
     } catch (err: any) {
-      alert("Gagal memproses pembayaran voting DOKU: " + (err?.message || "Kesalahan jaringan"));
+      alert("Gagal memproses pembayaran voting DANA: " + (err?.message || "Kesalahan jaringan"));
     } finally {
       setIsProcessingCheckout(false);
     }
@@ -391,7 +391,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || "Gagal membuat transaksi tiket DOKU");
+        throw new Error(data.message || "Gagal membuat transaksi tiket DANA");
       }
 
       setCheckoutModal({
@@ -414,7 +414,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
         ],
       });
     } catch (err: any) {
-      alert("Gagal memproses pembayaran tiket DOKU: " + (err?.message || "Kesalahan jaringan"));
+      alert("Gagal memproses pembayaran tiket DANA: " + (err?.message || "Kesalahan jaringan"));
     } finally {
       setIsProcessingCheckout(false);
     }
@@ -517,7 +517,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || "Gagal membuat transaksi pendaftaran DOKU");
+        throw new Error(data.message || "Gagal membuat transaksi pendaftaran DANA");
       }
 
       setCheckoutModal({
@@ -540,7 +540,7 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
         ],
       });
     } catch (err: any) {
-      alert("Gagal memproses pendaftaran DOKU: " + (err?.message || "Kesalahan jaringan"));
+      alert("Gagal memproses pendaftaran DANA: " + (err?.message || "Kesalahan jaringan"));
     } finally {
       setIsProcessingCheckout(false);
     }
@@ -1579,13 +1579,13 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
             <div className="text-center space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-400/10 border border-cyan-400/30 text-cyan-300 text-xs font-black">
                 <Ticket className="h-3.5 w-3.5" />
-                TIKET MASUK RESMI • DOKU CHECKOUT
+                TIKET MASUK RESMI • DANA WIDGET
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white">
                 Beli Tiket Masuk {eventData.title}
               </h2>
               <p className="text-xs text-slate-300 max-w-md mx-auto">
-                Pilih kategori tiket penonton, selesaikan pembayaran aman via QRIS/VA DOKU, dan dapatkan E-Ticket QR Code resmi instan.
+                Pilih kategori tiket penonton, selesaikan pembayaran aman via DANA Widget &amp; E-Wallet, dan dapatkan E-Ticket QR Code resmi instan.
               </p>
             </div>
 
@@ -1758,11 +1758,11 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                     {isProcessingCheckout ? (
                       <>
                         <RefreshCw className="h-4 w-4 animate-spin text-slate-950" />
-                        <span>Menyiapkan DOKU...</span>
+                        <span>Menyiapkan DANA...</span>
                       </>
                     ) : (
                       <>
-                        <span>Lanjut Pembayaran DOKU</span>
+                        <span>Lanjut Pembayaran DANA</span>
                         <span>→</span>
                       </>
                     )}
@@ -1991,12 +1991,12 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                   {isProcessingCheckout ? (
                     <>
                       <RefreshCw className="h-4 w-4 animate-spin text-white" />
-                      <span>{isFreeRegistration ? "Mendaftarkan Kontingen..." : "Menyiapkan Pendaftaran DOKU..."}</span>
+                      <span>{isFreeRegistration ? "Mendaftarkan Kontingen..." : "Menyiapkan Pendaftaran DANA..."}</span>
                     </>
                   ) : (
                     <>
                       <UserPlus className="h-4 w-4" />
-                      <span>{isFreeRegistration ? "Daftarkan Kontingen Sekarang (Gratis)" : "Daftarkan Kontingen via DOKU Checkout"}</span>
+                      <span>{isFreeRegistration ? "Daftarkan Kontingen Sekarang (Gratis)" : "Daftarkan Kontingen via DANA"}</span>
                     </>
                   )}
                 </button>
@@ -2507,11 +2507,11 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                 {isProcessingCheckout ? (
                   <>
                     <RefreshCw className="h-4 w-4 animate-spin text-slate-950" />
-                    <span>Menghubungkan ke DOKU...</span>
+                    <span>Menghubungkan ke DANA...</span>
                   </>
                 ) : (
                   <>
-                    <span>Bayar {formatRupiah((voteAmount || 1) * getCandidatePrice(votingModalCandidate))} via DOKU</span>
+                    <span>Bayar {formatRupiah((voteAmount || 1) * getCandidatePrice(votingModalCandidate))} via DANA</span>
                     <span>→</span>
                   </>
                 )}
@@ -2521,8 +2521,8 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
         </div>
       )}
 
-      {/* DOKU Payment Modal Component */}
-      <DokuPaymentModal
+      {/* DANA Payment Modal Component */}
+      <DanaPaymentModal
         isOpen={checkoutModal.isOpen}
         onClose={() => setCheckoutModal((prev) => ({ ...prev, isOpen: false }))}
         onPaymentSuccess={handlePaymentSuccess}
