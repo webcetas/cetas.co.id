@@ -1677,8 +1677,17 @@ export default function AdminDashboardPage() {
     id: string,
     newStatus: "CONFIRMED" | "WAITLIST" | "CANCELLED"
   ) => {
+    const currentTm = (tmInputMap[id] !== undefined ? tmInputMap[id] : "").trim();
     setAttendees((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: newStatus } : a))
+      prev.map((a) =>
+        a.id === id
+          ? {
+              ...a,
+              status: newStatus,
+              ...(currentTm ? { tmLotteryNumber: currentTm, candidateNumber: currentTm } : {}),
+            }
+          : a
+      )
     );
     try {
       const res = await fetch("/api/attendees", {
@@ -1688,16 +1697,22 @@ export default function AdminDashboardPage() {
           attendeeId: id,
           action: "UPDATE_STATUS",
           status: newStatus,
+          tmNumber: currentTm || undefined,
           verifiedBy: "Admin CETAS",
         }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success && data.attendee) {
+        setAttendees((prev) =>
+          prev.map((a) => (a.id === id ? { ...a, ...data.attendee } : a))
+        );
         showSyncToast(
           newStatus === "CONFIRMED"
-            ? "✓ Akun pelatih berhasil diverifikasi & akses dibuka!"
-            : "Akses akun pelatih ditangguhkan."
+            ? "✓ Akun pasukan berhasil diverifikasi & resmi aktif!"
+            : "Akses akun pasukan ditangguhkan."
         );
+      } else {
+        showSyncToast("Gagal memperbarui status: " + (data.message || ""));
       }
     } catch {
       showSyncToast("Gagal memperbarui status verifikasi");
@@ -1748,9 +1763,17 @@ export default function AdminDashboardPage() {
       return;
     }
     setSavingTmId(id);
+    // Optimistic UI update: langsung tetapkan nomor undian dan status CONFIRMED (Aktif)
     setAttendees((prev) =>
       prev.map((a) =>
-        a.id === id ? { ...a, tmLotteryNumber: targetNumber, candidateNumber: targetNumber } : a
+        a.id === id
+          ? {
+              ...a,
+              tmLotteryNumber: targetNumber,
+              candidateNumber: targetNumber,
+              status: "CONFIRMED",
+            }
+          : a
       )
     );
     try {
@@ -1761,11 +1784,18 @@ export default function AdminDashboardPage() {
           attendeeId: id,
           action: "UPDATE_TM_NUMBER",
           tmNumber: targetNumber,
+          status: "CONFIRMED",
+          verifiedBy: "Admin CETAS",
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        showSyncToast(`✓ Nomor undian TM berhasil disimpan: #${targetNumber}`);
+      if (res.ok && data.success && data.attendee) {
+        setAttendees((prev) =>
+          prev.map((a) => (a.id === id ? { ...a, ...data.attendee } : a))
+        );
+        showSyncToast(`✓ Nomor undian TM berhasil disimpan: #${targetNumber} (Status: Aktif)`);
+      } else {
+        showSyncToast("Gagal menyimpan nomor undian: " + (data.message || ""));
       }
     } catch {
       showSyncToast("Gagal menyimpan nomor undian TM");
@@ -5367,7 +5397,22 @@ export default function AdminDashboardPage() {
                                             [item.id]: e.target.value,
                                           })
                                         }
-                                        className="w-16 px-2 py-1 text-center font-mono text-xs font-black rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-purple-600"
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            handleAssignTmNumber(item.id, currentTmVal);
+                                          }
+                                        }}
+                                        onBlur={() => {
+                                          if (
+                                            tmInputMap[item.id] !== undefined &&
+                                            tmInputMap[item.id].trim() !== "" &&
+                                            tmInputMap[item.id].trim() !== (item.tmLotteryNumber || item.candidateNumber || "")
+                                          ) {
+                                            handleAssignTmNumber(item.id, tmInputMap[item.id].trim());
+                                          }
+                                        }}
+                                        className="w-16 px-2 py-1 text-center font-mono text-xs font-black rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-purple-600 focus:ring-1 focus:ring-purple-500"
                                       />
                                       {!isPanitia && (
                                         <button

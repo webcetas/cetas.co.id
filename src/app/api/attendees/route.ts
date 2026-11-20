@@ -706,25 +706,40 @@ export async function PATCH(req: NextRequest) {
       const nextStatus = (status || "CONFIRMED") as "CONFIRMED" | "WAITLIST" | "CANCELLED";
       attendees[idx].status = nextStatus;
 
+      // Jika ada nomor undian TM yang disertakan saat verifikasi, simpan langsung
+      const rawNumber = String(body.tmNumber ?? body.candidateNumber ?? "").trim();
+      if (rawNumber) {
+        const formattedNumber = rawNumber.length === 1 ? `0${rawNumber}` : rawNumber;
+        attendees[idx].tmLotteryNumber = formattedNumber;
+        attendees[idx].candidateNumber = formattedNumber;
+      }
+
+      const currentNumber = attendees[idx].tmLotteryNumber || attendees[idx].candidateNumber || "";
       const evIdx = events.findIndex((e) => e.id === attendees[idx].eventId);
+      let eventsUpdated = false;
+      let votingsUpdated = false;
 
       if (nextStatus === "CONFIRMED") {
-        attendees[idx].verifiedAt = new Date().toISOString();
+        attendees[idx].verifiedAt = attendees[idx].verifiedAt || new Date().toISOString();
         attendees[idx].verifiedBy = verifiedBy || "Admin CETAS";
 
-        // 1. Masukkan ke lkbbTeams pada event terkait
+        // 1. Masukkan / Update ke lkbbTeams pada event terkait
         if (evIdx !== -1) {
           const lkbbList = events[evIdx].lkbbTeams ? [...events[evIdx].lkbbTeams] : [];
-          const alreadyExists = lkbbList.some(
+          const existingIdx = lkbbList.findIndex(
             (t) =>
               t.teamName.trim().toLowerCase() === attendees[idx].fullName.trim().toLowerCase() &&
               t.school.trim().toLowerCase() === attendees[idx].institution.trim().toLowerCase()
           );
 
-          if (!alreadyExists) {
+          if (existingIdx !== -1) {
+            lkbbList[existingIdx].number = currentNumber || lkbbList[existingIdx].number || "-";
+            events[evIdx].lkbbTeams = lkbbList;
+            eventsUpdated = true;
+          } else {
             lkbbList.push({
               id: `team-verif-${Date.now()}`,
-              number: attendees[idx].tmLotteryNumber || attendees[idx].candidateNumber || "-",
+              number: currentNumber || "-",
               school: attendees[idx].institution,
               teamName: attendees[idx].fullName,
               level: attendees[idx].levelCode || "SMP",
@@ -738,11 +753,11 @@ export async function PATCH(req: NextRequest) {
               status: "BELUM_TAMPIL",
             });
             events[evIdx].lkbbTeams = lkbbList;
-            await saveEventsStore(events);
+            eventsUpdated = true;
           }
         }
 
-        // 2. Masukkan ke Cetas Vote jika belum terdaftar
+        // 2. Masukkan / Update ke Cetas Vote
         const vIdx = votings.findIndex((v) => v.eventId === attendees[idx].eventId);
         if (vIdx !== -1) {
           const targetVoteCat = votings[vIdx].categories.find(
@@ -751,11 +766,12 @@ export async function PATCH(req: NextRequest) {
               normalizeCategoryLevelCode(vc.title) === attendees[idx].levelCode
           );
           if (targetVoteCat) {
-            const alreadyInVote = (targetVoteCat.candidates || []).some(
+            const existingCand = (targetVoteCat.candidates || []).find(
               (c) =>
                 c.name.trim().toLowerCase() === attendees[idx].fullName.trim().toLowerCase() &&
                 c.institution.trim().toLowerCase() === attendees[idx].institution.trim().toLowerCase()
             );
+
             const attendeePhoto =
               (attendees[idx].portfolioUrl && attendees[idx].portfolioUrl.trim().length > 10
                 ? attendees[idx].portfolioUrl.trim()
@@ -771,24 +787,18 @@ export async function PATCH(req: NextRequest) {
               "/logo/cetas_logo.png";
 
             const nextVoteNum =
-              attendees[idx].candidateNumber ||
-              attendees[idx].tmLotteryNumber ||
+              currentNumber ||
+              existingCand?.candidateNumber ||
               String((targetVoteCat.candidates || []).length + 1).padStart(2, "0");
 
-            if (alreadyInVote) {
-              const existingCand = targetVoteCat.candidates.find(
-                (c) =>
-                  c.name.trim().toLowerCase() === attendees[idx].fullName.trim().toLowerCase() &&
-                  c.institution.trim().toLowerCase() === attendees[idx].institution.trim().toLowerCase()
-              );
-              if (existingCand) {
-                if (attendeePhoto && !attendeePhoto.includes("unsplash")) {
-                  existingCand.photoUrl = attendeePhoto;
-                }
-                if (nextVoteNum) {
-                  existingCand.candidateNumber = nextVoteNum;
-                }
+            if (existingCand) {
+              if (attendeePhoto && !attendeePhoto.includes("unsplash")) {
+                existingCand.photoUrl = attendeePhoto;
               }
+              if (nextVoteNum) {
+                existingCand.candidateNumber = nextVoteNum;
+              }
+              votingsUpdated = true;
             } else {
               targetVoteCat.candidates.push({
                 id: `cand-verif-${Date.now()}`,
@@ -801,22 +811,10 @@ export async function PATCH(req: NextRequest) {
                 tagline: `Kontingen Resmi ${attendees[idx].category} — ${attendees[idx].institution}`,
                 totalVotes: 0,
               });
+              votingsUpdated = true;
             }
-            await saveVotingsStore(votings);
           }
         }
-
-        // 3. Sync ke Prisma PostgreSQL untuk dewan juri
-        await syncParticipantToPrismaScore({
-          eventTitle: attendees[idx].eventName || "LKBB CETAS",
-          eventDate: evIdx !== -1 ? events[evIdx].date : undefined,
-          eventLocation: evIdx !== -1 ? events[evIdx].location : undefined,
-          levelCode: attendees[idx].levelCode || "SMP",
-          categoryTitle: attendees[idx].category,
-          participantName: attendees[idx].fullName,
-          schoolName: attendees[idx].institution,
-          assignedNumber: parseInt(attendees[idx].tmLotteryNumber || attendees[idx].candidateNumber || "1", 10) || 1,
-        });
       } else {
         // JIKA STATUS DIUBAH KE WAITLIST ATAU CANCELLED: Keluarkan dari list lkbbTeams dan Vote
         if (evIdx !== -1) {
@@ -827,7 +825,7 @@ export async function PATCH(req: NextRequest) {
                 t.school.trim().toLowerCase() === attendees[idx].institution.trim().toLowerCase()
               )
           );
-          await saveEventsStore(events);
+          eventsUpdated = true;
         }
         const vIdx = votings.findIndex((v) => v.eventId === attendees[idx].eventId);
         if (vIdx !== -1) {
@@ -841,11 +839,30 @@ export async function PATCH(req: NextRequest) {
                 )
             ),
           }));
-          await saveVotingsStore(votings);
+          votingsUpdated = true;
         }
       }
 
-      await saveAttendeesStore(attendees);
+      // 3. Simpan seluruh perubahan secara parallel (Cepat & Anti-Timeout)
+      const syncPrisma = (nextStatus === "CONFIRMED")
+        ? syncParticipantToPrismaScore({
+            eventTitle: attendees[idx].eventName || "LKBB CETAS",
+            eventDate: evIdx !== -1 ? events[evIdx].date : undefined,
+            eventLocation: evIdx !== -1 ? events[evIdx].location : undefined,
+            levelCode: attendees[idx].levelCode || "SMP",
+            categoryTitle: attendees[idx].category,
+            participantName: attendees[idx].fullName,
+            schoolName: attendees[idx].institution,
+            assignedNumber: parseInt(attendees[idx].tmLotteryNumber || attendees[idx].candidateNumber || "1", 10) || 1,
+          })
+        : Promise.resolve();
+
+      await Promise.all([
+        saveAttendeesStore(attendees),
+        eventsUpdated ? saveEventsStore(events) : Promise.resolve(),
+        votingsUpdated ? saveVotingsStore(votings) : Promise.resolve(),
+        syncPrisma,
+      ]);
 
       return NextResponse.json({
         success: true,
@@ -859,9 +876,10 @@ export async function PATCH(req: NextRequest) {
 
     // Aksi 1B: Tetapkan / Ubah Nomor Undian Hasil Technical Meeting (TM)
     if (action === "UPDATE_TM_NUMBER" || action === "ASSIGN_TM_NUMBER") {
-      const [attendees, events] = await Promise.all([
+      const [attendees, events, votings] = await Promise.all([
         getAttendeesStore(),
         getEventsStore(),
+        getVotingsStore(),
       ]);
       const idx = attendees.findIndex(
         (a) => a.id === targetLookup || a.badgeCode === targetLookup
@@ -879,42 +897,124 @@ export async function PATCH(req: NextRequest) {
       attendees[idx].tmLotteryNumber = formattedNumber;
       attendees[idx].candidateNumber = formattedNumber;
 
-      // Update di lkbbTeams jika sudah terdaftar
+      // JIKA NOMOR UNDIAN TM DITETAPKAN: Otomatis AKTIFKAN (CONFIRMED) pasukan!
+      const shouldConfirm = Boolean(
+        body.status === "CONFIRMED" || (formattedNumber && attendees[idx].status !== "CONFIRMED")
+      );
+      if (shouldConfirm) {
+        attendees[idx].status = "CONFIRMED";
+        attendees[idx].verifiedAt = attendees[idx].verifiedAt || new Date().toISOString();
+        attendees[idx].verifiedBy = body.verifiedBy || "Admin CETAS";
+      }
+
+      // Update / masukkan di lkbbTeams
+      let eventsUpdated = false;
       const evIdx = events.findIndex((e) => e.id === attendees[idx].eventId);
-      if (evIdx !== -1 && events[evIdx].lkbbTeams) {
-        events[evIdx].lkbbTeams = events[evIdx].lkbbTeams.map((t) => {
-          if (
+      if (evIdx !== -1) {
+        const lkbbList = events[evIdx].lkbbTeams ? [...events[evIdx].lkbbTeams] : [];
+        const existingIdx = lkbbList.findIndex(
+          (t) =>
             t.teamName.trim().toLowerCase() === attendees[idx].fullName.trim().toLowerCase() &&
             t.school.trim().toLowerCase() === attendees[idx].institution.trim().toLowerCase()
-          ) {
-            return { ...t, number: formattedNumber || "-" };
-          }
-          return t;
-        });
-        await saveEventsStore(events);
+        );
+        if (existingIdx !== -1) {
+          lkbbList[existingIdx].number = formattedNumber || "-";
+          events[evIdx].lkbbTeams = lkbbList;
+          eventsUpdated = true;
+        } else if (shouldConfirm || attendees[idx].status === "CONFIRMED") {
+          lkbbList.push({
+            id: `team-verif-${Date.now()}`,
+            number: formattedNumber || "-",
+            school: attendees[idx].institution,
+            teamName: attendees[idx].fullName,
+            level: attendees[idx].levelCode || "SMP",
+            categoryName: attendees[idx].category,
+            pbbMurni: 0,
+            variasiFormasi: 0,
+            danton: 0,
+            kostum: 0,
+            penalty: 0,
+            totalScore: 0,
+            status: "BELUM_TAMPIL",
+          });
+          events[evIdx].lkbbTeams = lkbbList;
+          eventsUpdated = true;
+        }
       }
 
-      // Update di Prisma jika ada
-      if (formattedNumber) {
-        try {
-          const numInt = parseInt(formattedNumber, 10);
-          if (!isNaN(numInt)) {
-            await db.participant.updateMany({
-              where: {
-                name: attendees[idx].fullName,
-                school: attendees[idx].institution,
-              },
-              data: { number: numInt },
-            }).catch(() => {});
+      // Update ke Cetas Vote
+      let votingsUpdated = false;
+      const vIdx = votings.findIndex((v) => v.eventId === attendees[idx].eventId);
+      if (vIdx !== -1) {
+        const targetVoteCat = votings[vIdx].categories.find(
+          (vc) =>
+            vc.title.trim().toLowerCase() === attendees[idx].category.trim().toLowerCase() ||
+            normalizeCategoryLevelCode(vc.title) === attendees[idx].levelCode
+        );
+        if (targetVoteCat) {
+          const existingCand = (targetVoteCat.candidates || []).find(
+            (c) =>
+              c.name.trim().toLowerCase() === attendees[idx].fullName.trim().toLowerCase() &&
+              c.institution.trim().toLowerCase() === attendees[idx].institution.trim().toLowerCase()
+          );
+          if (existingCand) {
+            if (formattedNumber) existingCand.candidateNumber = formattedNumber;
+            votingsUpdated = true;
+          } else if (shouldConfirm || attendees[idx].status === "CONFIRMED") {
+            const attendeePhoto =
+              (attendees[idx].portfolioUrl && attendees[idx].portfolioUrl.trim().length > 10
+                ? attendees[idx].portfolioUrl.trim()
+                : undefined) ||
+              attendees[idx].submittedDocuments?.find(
+                (d) =>
+                  d.fileUrl &&
+                  (d.title?.toLowerCase().includes("foto") ||
+                    d.title?.toLowerCase().includes("tim") ||
+                    d.fileName?.toLowerCase().match(/\.(jpg|jpeg|png|webp)$/i) ||
+                    d.fileUrl.startsWith("data:image"))
+              )?.fileUrl ||
+              "/logo/cetas_logo.png";
+
+            targetVoteCat.candidates.push({
+              id: `cand-verif-${Date.now()}`,
+              eventId: attendees[idx].eventId,
+              categoryId: targetVoteCat.id,
+              candidateNumber: formattedNumber || String((targetVoteCat.candidates || []).length + 1).padStart(2, "0"),
+              name: attendees[idx].fullName,
+              institution: attendees[idx].institution,
+              photoUrl: attendeePhoto,
+              tagline: `Kontingen Resmi ${attendees[idx].category} — ${attendees[idx].institution}`,
+              totalVotes: 0,
+            });
+            votingsUpdated = true;
           }
-        } catch {}
+        }
       }
 
-      await saveAttendeesStore(attendees);
+      // Sync Prisma Juri
+      const syncPrisma = formattedNumber
+        ? syncParticipantToPrismaScore({
+            eventTitle: attendees[idx].eventName || "LKBB CETAS",
+            eventDate: evIdx !== -1 ? events[evIdx].date : undefined,
+            eventLocation: evIdx !== -1 ? events[evIdx].location : undefined,
+            levelCode: attendees[idx].levelCode || "SMP",
+            categoryTitle: attendees[idx].category,
+            participantName: attendees[idx].fullName,
+            schoolName: attendees[idx].institution,
+            assignedNumber: parseInt(formattedNumber, 10) || 1,
+          })
+        : Promise.resolve();
+
+      await Promise.all([
+        saveAttendeesStore(attendees),
+        eventsUpdated ? saveEventsStore(events) : Promise.resolve(),
+        votingsUpdated ? saveVotingsStore(votings) : Promise.resolve(),
+        syncPrisma,
+      ]);
 
       return NextResponse.json({
         success: true,
-        message: `Nomor undian Technical Meeting (TM) untuk ${attendees[idx].fullName} berhasil disimpan: #${formattedNumber || "Belum Diundi"}`,
+        message: `Nomor undian Technical Meeting (TM) untuk ${attendees[idx].fullName} berhasil disimpan: #${formattedNumber || "Belum Diundi"}${shouldConfirm ? " (Status Aktif Terkonfirmasi)" : ""}`,
         attendee: attendees[idx],
       });
     }

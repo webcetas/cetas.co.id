@@ -45,16 +45,33 @@ function writeDiskBackup<T>(key: string, value: T): void {
   } catch {}
 }
 
+async function executeWithRetry<R>(fn: () => Promise<R>, retries = 3, delayMs = 300): Promise<R> {
+  let lastError: any;
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      return await fn();
+    } catch (err: any) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((res) => setTimeout(res, delayMs * attempt));
+      }
+    }
+  }
+  throw lastError;
+}
+
 async function ensureCetasStoreTable(): Promise<void> {
   if (global.__cetasTableInitialized) return;
   try {
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS "CetasStore" (
-        "key" TEXT PRIMARY KEY,
-        "value" JSONB NOT NULL,
-        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
+    await executeWithRetry(async () => {
+      await prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS "CetasStore" (
+          "key" TEXT PRIMARY KEY,
+          "value" JSONB NOT NULL,
+          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    });
     global.__cetasTableInitialized = true;
   } catch (err) {
     console.error("Failed to ensure CetasStore table:", err);
@@ -64,10 +81,12 @@ async function ensureCetasStoreTable(): Promise<void> {
 export async function getStoreData<T>(key: string, defaultValue: T): Promise<T> {
   try {
     await ensureCetasStoreTable();
-    const rows = await prisma.$queryRawUnsafe<Array<{ value: T }>>(
-      `SELECT "value" FROM "CetasStore" WHERE "key" = $1 LIMIT 1`,
-      key
-    );
+    const rows = await executeWithRetry(async () => {
+      return await prisma.$queryRawUnsafe<Array<{ value: T }>>(
+        `SELECT "value" FROM "CetasStore" WHERE "key" = $1 LIMIT 1`,
+        key
+      );
+    });
 
     if (rows && rows.length > 0 && rows[0].value !== undefined && rows[0].value !== null) {
       const rawVal: unknown = rows[0].value;
@@ -113,16 +132,18 @@ export async function setStoreData<T>(key: string, value: T): Promise<void> {
   try {
     await ensureCetasStoreTable();
     const jsonString = JSON.stringify(value);
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO "CetasStore" ("key", "value", "updatedAt")
-       VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
-       ON CONFLICT ("key")
-       DO UPDATE SET "value" = EXCLUDED."value", "updatedAt" = CURRENT_TIMESTAMP`,
-      key,
-      jsonString
-    );
+    await executeWithRetry(async () => {
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO "CetasStore" ("key", "value", "updatedAt")
+         VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
+         ON CONFLICT ("key")
+         DO UPDATE SET "value" = EXCLUDED."value", "updatedAt" = CURRENT_TIMESTAMP`,
+        key,
+        jsonString
+      );
+    });
   } catch (err) {
-    console.error(`setStoreData(${key}) error:`, err);
+    console.error(`setStoreData(${key}) error after retries:`, err);
   }
 }
 
