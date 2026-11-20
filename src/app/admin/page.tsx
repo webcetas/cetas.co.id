@@ -1727,11 +1727,30 @@ export default function AdminDashboardPage() {
       const updated = prevEvents.map((ev) => ({
         ...ev,
         lkbbTeams: (ev.lkbbTeams || []).filter(
-          (t) => t.teamName.trim().toLowerCase() !== name.trim().toLowerCase()
+          (t) =>
+            t.teamName.trim().toLowerCase() !== name.trim().toLowerCase() &&
+            !t.teamName.trim().toLowerCase().includes(name.trim().toLowerCase())
         ),
         updatedAt: Date.now(),
       }));
       saveStoredEvents(updated);
+      return updated;
+    });
+
+    // Hapus juga dari eventVotings agar sinkron di seluruh tab admin
+    setEventVotings((prevVotes) => {
+      const updated = prevVotes.map((v) => ({
+        ...v,
+        categories: (v.categories || []).map((c) => ({
+          ...c,
+          candidates: (c.candidates || []).filter(
+            (cand) =>
+              cand.name.trim().toLowerCase() !== name.trim().toLowerCase() &&
+              !cand.name.trim().toLowerCase().includes(name.trim().toLowerCase())
+          ),
+        })),
+      }));
+      saveStoredEventVotings(updated);
       return updated;
     });
 

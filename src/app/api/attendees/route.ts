@@ -1531,16 +1531,27 @@ export async function PATCH(req: NextRequest) {
       ]);
       const target = attendees.find((a) => a.id === targetLookup || a.badgeCode === targetLookup);
       const next = attendees.filter((a) => a.id !== targetLookup && a.badgeCode !== targetLookup);
-      await saveAttendeesStore(next);
+
+      let eventsUpdated = false;
+      let votingsUpdated = false;
 
       if (target) {
-        // Hapus juga dari database Prisma jika ada
+        // Hapus juga dari database Prisma jika ada (termasuk nilai juri jika ada)
         try {
-          await db.participant.deleteMany({
+          const pList = await db.participant.findMany({
             where: {
-              name: target.fullName,
+              OR: [
+                { name: target.fullName },
+                { school: target.institution },
+              ],
             },
+            select: { id: true },
           });
+          if (pList && pList.length > 0) {
+            const pIds = pList.map((p) => p.id);
+            await db.score.deleteMany({ where: { participantId: { in: pIds } } }).catch(() => {});
+            await db.participant.deleteMany({ where: { id: { in: pIds } } }).catch(() => {});
+          }
         } catch (dbErr) {
           console.warn("Participant deleteMany warning:", dbErr);
         }
@@ -1564,14 +1575,18 @@ export async function PATCH(req: NextRequest) {
               ),
             };
           }
-          const nextTeams = (events[evIdx].lkbbTeams || []).filter(
-            (t) =>
-              !(
-                t.teamName.trim().toLowerCase() === target.fullName.trim().toLowerCase() ||
-                (target.candidateNumber && t.number === target.candidateNumber) ||
-                (target.tmLotteryNumber && t.number === target.tmLotteryNumber)
-              )
-          );
+
+          const targetNameClean = target.fullName.trim().toLowerCase();
+          const targetSchoolClean = (target.institution || "").trim().toLowerCase();
+
+          const nextTeams = (events[evIdx].lkbbTeams || []).filter((t) => {
+            const tName = t.teamName.trim().toLowerCase();
+            const tSchool = (t.school || "").trim().toLowerCase();
+            if (tName === targetNameClean) return false;
+            if (targetSchoolClean && tSchool === targetSchoolClean && (tName.includes(targetNameClean) || targetNameClean.includes(tName))) return false;
+            return true;
+          });
+
           events[evIdx] = {
             ...events[evIdx],
             registrationCategories: regCats,
@@ -1580,29 +1595,37 @@ export async function PATCH(req: NextRequest) {
             lkbbTeams: nextTeams,
             updatedAt: Date.now(),
           };
-          await saveEventsStore(events);
+          eventsUpdated = true;
         }
 
         const vIdx = votings.findIndex((v) => v.eventId === target.eventId);
         if (vIdx !== -1) {
+          const targetNameClean = target.fullName.trim().toLowerCase();
+          const targetSchoolClean = (target.institution || "").trim().toLowerCase();
+
           votings[vIdx].categories = votings[vIdx].categories.map((vc) => ({
             ...vc,
-            candidates: vc.candidates.filter(
-              (c) =>
-                !(
-                  c.name.trim().toLowerCase() === target.fullName.trim().toLowerCase() &&
-                  c.institution.trim().toLowerCase() ===
-                    target.institution.trim().toLowerCase()
-                )
-            ),
+            candidates: vc.candidates.filter((c) => {
+              const cName = c.name.trim().toLowerCase();
+              const cInst = (c.institution || "").trim().toLowerCase();
+              if (cName === targetNameClean) return false;
+              if (targetSchoolClean && cInst === targetSchoolClean && (cName.includes(targetNameClean) || targetNameClean.includes(cName))) return false;
+              return true;
+            }),
           }));
-          await saveVotingsStore(votings);
+          votingsUpdated = true;
         }
       }
 
+      await Promise.all([
+        saveAttendeesStore(next),
+        eventsUpdated ? saveEventsStore(events) : Promise.resolve(),
+        votingsUpdated ? saveVotingsStore(votings) : Promise.resolve(),
+      ]);
+
       return NextResponse.json({
         success: true,
-        message: "Data peserta berhasil dihapus dan kuota kategori dikembalikan",
+        message: "Data peserta berhasil dihapus secara permanen dan kuota kategori dikembalikan",
         attendees: next,
       });
     }
