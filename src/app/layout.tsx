@@ -1,12 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/navbar";
-import { Footer } from "@/components/footer";
-import { MascotWhatsAppWidget } from "@/components/mascot-whatsapp-widget";
-import { MobileBottomDock } from "@/components/mobile-bottom-dock";
-import { CetasLoginModal } from "@/components/opening/cetas-login-modal";
-import { CetasPreloader } from "@/components/opening/cetas-preloader";
+import { CetasAppWrapper } from "@/components/cetas-app-wrapper";
 
 const generalSans = Plus_Jakarta_Sans({
   variable: "--font-sans",
@@ -182,13 +177,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <CetasPreloader />
-        <Navbar />
-        <main className="flex-1 pb-24 md:pb-0">{children}</main>
-        <Footer />
-        <CetasLoginModal />
-        <MascotWhatsAppWidget />
-        <MobileBottomDock />
+        <CetasAppWrapper>{children}</CetasAppWrapper>
       </body>
     </html>
   );
