@@ -12,11 +12,11 @@ import { CetasPreloader } from "@/components/opening/cetas-preloader";
 
 /**
  * Saklar Utama Mode Maintenance CETAS
- * Default: true (aktif) sesuai instruksi "matikan website cetas dengan tulisan Maintence"
- * Admin panel (/admin) dan endpoint API (/api) tetap dapat diakses oleh staf.
+ * Default: false (Website BUKA PENUH UNTUK PUBLIK sesuai permintaan user)
+ * Admin panel (/admin), tiket presale, dan seluruh halaman publik aktif penuh.
  */
 export const IS_MAINTENANCE_ACTIVE =
-  process.env.NEXT_PUBLIC_MAINTENANCE_MODE !== "false";
+  process.env.NEXT_PUBLIC_MAINTENANCE_MODE === "true";
 
 export function CetasAppWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

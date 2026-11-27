@@ -38,6 +38,7 @@ import {
   Home,
   MessageCircle,
   RefreshCw,
+  LogIn,
 } from "lucide-react";
 import { formatRupiah, formatDate } from "@/lib/utils";
 import { DanaPaymentModal } from "@/components/dana-payment-modal";
@@ -104,6 +105,26 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
     qrDataUrl: string;
     buyerName: string;
   } | null>(null);
+
+  // Auto-fill buyer details if user is logged in
+  useEffect(() => {
+    if (activeTab === "tickets") {
+      try {
+        const adminSessionStr = localStorage.getItem("cetas_admin_session");
+        if (adminSessionStr) {
+          const admin = JSON.parse(adminSessionStr);
+          if (admin?.name && !buyerName) setBuyerName(admin.name);
+          if (admin?.email && !buyerEmail) setBuyerEmail(admin.email);
+        }
+        const coachAuthStr = localStorage.getItem("cetas_coach_auth");
+        if (coachAuthStr) {
+          const coach = JSON.parse(coachAuthStr);
+          if (coach?.coachName && !buyerName) setBuyerName(coach.coachName);
+          if (coach?.coachPhone && !buyerPhone) setBuyerPhone(coach.coachPhone);
+        }
+      } catch {}
+    }
+  }, [activeTab]);
 
   // Registration state
   const [regTeamName, setRegTeamName] = useState("");
@@ -757,6 +778,13 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
               <Share2 className="h-3 w-3" />
               Bagikan
             </button>
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("cetas:open-login"))}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[#00D9FF] hover:bg-cyan-500/25 font-bold transition text-[10px] shadow-sm"
+            >
+              <LogIn className="h-3 w-3" />
+              Masuk / Akun
+            </button>
             <Link
               href="/"
               className="text-[10px] text-slate-400 hover:text-white transition flex items-center gap-1"
@@ -825,6 +853,13 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                 </button>
               );
             })}
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("cetas:open-login"))}
+              className="px-3 py-2 rounded-xl text-xs font-black transition flex items-center gap-1.5 shrink-0 bg-cyan-500/10 hover:bg-cyan-500/20 text-[#00D9FF] border border-[#00D9FF]/40 ml-1.5 shadow-[0_0_12px_rgba(0,217,255,0.15)]"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Masuk</span>
+            </button>
           </div>
         </div>
       </header>
@@ -1638,6 +1673,34 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
             ) : (
               /* Ticket Order Form */
               <div className="p-6 sm:p-8 rounded-3xl border border-white/10 bg-white/5 space-y-6 shadow-xl">
+                {/* Login / Check Ticket Banner */}
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-950/80 via-[#0B1C3D] to-cyan-950/60 border border-[#00D9FF]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_20px_rgba(0,217,255,0.12)]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#00D9FF]/15 border border-[#00D9FF]/30 text-[#00D9FF] flex items-center justify-center shrink-0">
+                      <LogIn className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-black text-white flex items-center gap-2">
+                        <span>Akses Masuk & Cek E-Tiket</span>
+                        <span className="px-1.5 py-0.5 text-[9px] font-black rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                          RESMI
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300">
+                        Masuk untuk auto-fill data pemesan atau lacak kode tiket Anda.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent("cetas:open-login"))}
+                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00D9FF] to-[#0099FF] hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs transition shadow-md shrink-0 flex items-center justify-center gap-1.5 active:scale-95"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>Masuk / Cek E-Tiket</span>
+                  </button>
+                </div>
+
                 {/* Tier Selector */}
                 <div className="space-y-3">
                   <label className="text-xs font-black text-slate-300 uppercase tracking-wider block">

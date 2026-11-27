@@ -9,6 +9,7 @@ import {
   Vote,
   UserPlus,
   MessageCircle,
+  LogIn,
 } from "lucide-react";
 
 export function MobileBottomDock() {
@@ -44,6 +45,12 @@ export function MobileBottomDock() {
       badge: "LIVE",
     },
     {
+      href: "#login",
+      label: "Masuk",
+      icon: LogIn,
+      isLoginAction: true,
+    },
+    {
       href: "#helpdesk",
       label: "Bantuan",
       icon: MessageCircle,
@@ -60,6 +67,29 @@ export function MobileBottomDock() {
         {dockItems.map((item) => {
           const Icon = item.icon;
           const active = item.isActive;
+
+          if (item.isLoginAction) {
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("cetas:open-login"));
+                  }
+                }}
+                className="group relative flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-all duration-200 active:scale-95 cursor-pointer text-cyan-400 hover:text-white"
+                title="Masuk / Login Akun CETAS"
+              >
+                <div className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-[#00D9FF] group-hover:bg-cyan-500/30 transition-colors shadow-[0_0_10px_rgba(0,217,255,0.25)] border border-cyan-400/30">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <span className="text-[9px] font-black mt-0.5 tracking-tight text-cyan-300">
+                  {item.label}
+                </span>
+              </button>
+            );
+          }
 
           if (item.isExternal) {
             return (

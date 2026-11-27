@@ -17,12 +17,13 @@ import {
   Search,
   ExternalLink,
   Award,
+  Ticket,
 } from "lucide-react";
 import { saveAdminSession, ROLE_DEFINITIONS, AdminRole } from "@/lib/admin-auth";
 
 export function CetasLoginModal() {
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const [portalType, setPortalType] = useState<"admin" | "pelatih">("admin");
+  const [portalType, setPortalType] = useState<"admin" | "pelatih" | "tiket">("admin");
 
   // Admin form state
   const [username, setUsername] = useState("");
@@ -36,6 +37,9 @@ export function CetasLoginModal() {
   // Pelatih form state
   const [coachCode, setCoachCode] = useState("");
   const [coachError, setCoachError] = useState("");
+
+  // E-Tiket form state
+  const [ticketCodeOrPhone, setTicketCodeOrPhone] = useState("");
 
   useEffect(() => {
     // Muat data "Ingat Sesi di Perangkat Ini" jika sebelumnya diaktifkan
@@ -52,6 +56,8 @@ export function CetasLoginModal() {
     const handleOpenLogin = (e?: any) => {
       if (e?.detail?.type === "pelatih") {
         setPortalType("pelatih");
+      } else if (e?.detail?.type === "tiket") {
+        setPortalType("tiket");
       } else {
         setPortalType("admin");
       }
@@ -175,6 +181,17 @@ export function CetasLoginModal() {
     window.location.href = `/pelatih?code=${encodeURIComponent(cleanCode)}`;
   };
 
+  const handleTicketSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const clean = ticketCodeOrPhone.trim();
+    setShowLoginModal(false);
+    if (!clean) {
+      window.location.href = "/events";
+      return;
+    }
+    window.location.href = `/verifikasi?code=${encodeURIComponent(clean)}`;
+  };
+
   if (!showLoginModal) {
     return null;
   }
@@ -206,22 +223,22 @@ export function CetasLoginModal() {
             Silakan pilih peran untuk diarahkan ke dashboard kerja yang sesuai.
           </p>
 
-          {/* Dual Toggle Pill Buttons */}
-          <div className="mt-4 grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#06132E] border border-blue-500/35">
+          {/* Triple Toggle Pill Buttons */}
+          <div className="mt-4 grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#06132E] border border-blue-500/35">
             <button
               type="button"
               onClick={() => {
                 setPortalType("admin");
                 setLoginError("");
               }}
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
                 portalType === "admin"
                   ? "bg-[#126BDE] text-white shadow-md shadow-blue-500/30"
                   : "text-slate-300 hover:text-white"
               }`}
             >
-              <ShieldCheck className="h-4 w-4" />
-              <span>Admin &amp; Panitia</span>
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Admin</span>
             </button>
 
             <button
@@ -230,14 +247,29 @@ export function CetasLoginModal() {
                 setPortalType("pelatih");
                 setCoachError("");
               }}
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
                 portalType === "pelatih"
                   ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-500/30"
                   : "text-slate-300 hover:text-white"
               }`}
             >
-              <Trophy className="h-4 w-4" />
-              <span>Pelatih &amp; Tim</span>
+              <Trophy className="h-3.5 w-3.5" />
+              <span>Pelatih</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPortalType("tiket");
+              }}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                portalType === "tiket"
+                  ? "bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/30"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <Ticket className="h-3.5 w-3.5" />
+              <span>Tiket Presale</span>
             </button>
           </div>
         </div>
@@ -420,6 +452,72 @@ export function CetasLoginModal() {
                   className="text-amber-300 font-bold hover:underline inline-flex items-center gap-1"
                 >
                   <span>Lihat Seluruh Fitur Pelatih</span>
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {/* ============================================================== */}
+        {/* TAB 3: PEMBELI TIKET & PRESALE PORTAL                           */}
+        {/* ============================================================== */}
+        {portalType === "tiket" && (
+          <form onSubmit={handleTicketSubmit} className="space-y-4 text-xs">
+            <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 space-y-1 text-slate-100">
+              <div className="flex items-center gap-2 text-emerald-300 font-bold">
+                <Ticket className="h-4 w-4 shrink-0" />
+                <span>Portal E-Tiket &amp; Tiket Pre-Sale Resmi</span>
+              </div>
+              <p className="text-[11px] text-emerald-100/90 leading-relaxed font-medium">
+                Cek E-Ticket turnamen, unduh barcode QR penonton resmi, atau beli tiket Pre-Sale LKBB BARAVOS dengan harga spesial (Hemat 20%).
+              </p>
+            </div>
+
+            {/* Input Kode Tiket / No WhatsApp */}
+            <div>
+              <label className="block text-white font-bold mb-1">
+                Kode Tiket (CETAS-TCK-...) / No. WhatsApp Pemesan
+              </label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <input
+                  type="text"
+                  placeholder="Contoh: CETAS-TCK-123456 atau 0812..."
+                  value={ticketCodeOrPhone}
+                  onChange={(e) => setTicketCodeOrPhone(e.target.value)}
+                  className="w-full rounded-xl border border-emerald-400/40 bg-[#06132E] pl-9 pr-3 py-2.5 text-white placeholder-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/40 text-xs font-mono font-bold"
+                />
+              </div>
+              <p className="text-[10px] text-slate-300 mt-1">
+                *Masukkan kode tiket atau nomor WhatsApp yang Anda gunakan saat pemesanan.
+              </p>
+            </div>
+
+            {/* Submit & Buy Pre-sale Buttons */}
+            <div className="pt-2 space-y-2">
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-black py-3 shadow-[0_0_20px_rgba(16,185,129,0.35)] transition-transform hover:scale-[1.01] active:scale-95 cursor-pointer"
+              >
+                <span>{ticketCodeOrPhone.trim() ? "Cari & Tampilkan E-Tiket" : "Beli Tiket Pre-Sale Sekarang"}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+
+              <div className="pt-2 border-t border-blue-500/20 flex items-center justify-between text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setShowLoginModal(false)}
+                  className="text-slate-300 hover:text-white font-semibold"
+                >
+                  Tutup
+                </button>
+                <Link
+                  href="/events"
+                  onClick={() => setShowLoginModal(false)}
+                  className="text-emerald-300 font-bold hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Pilih &amp; Beli Tiket Pre-Sale</span>
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               </div>

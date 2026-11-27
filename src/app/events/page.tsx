@@ -14,6 +14,7 @@ import {
   Download,
   Globe,
   Trophy,
+  LogIn,
 } from "lucide-react";
 import { formatRupiah, formatDate } from "@/lib/utils";
 import { createTicketQRString, generateQRCodeDataUrl } from "@/lib/ticket-security";
@@ -132,6 +133,26 @@ export default function EventsPage() {
   const [buyerEmail, setBuyerEmail] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [isBuying, setIsBuying] = useState(false);
+
+  // Auto-fill buyer details if user is logged in
+  useEffect(() => {
+    if (selectedTier) {
+      try {
+        const adminSessionStr = localStorage.getItem("cetas_admin_session");
+        if (adminSessionStr) {
+          const admin = JSON.parse(adminSessionStr);
+          if (admin?.name && !buyerName) setBuyerName(admin.name);
+          if (admin?.email && !buyerEmail) setBuyerEmail(admin.email);
+        }
+        const coachAuthStr = localStorage.getItem("cetas_coach_auth");
+        if (coachAuthStr) {
+          const coach = JSON.parse(coachAuthStr);
+          if (coach?.coachName && !buyerName) setBuyerName(coach.coachName);
+          if (coach?.coachPhone && !buyerPhone) setBuyerPhone(coach.coachPhone);
+        }
+      } catch {}
+    }
+  }, [selectedTier]);
 
   // Digital Ticket Pass Modal
   const [issuedTicket, setIssuedTicket] = useState<IssuedTicket | null>(null);
@@ -288,6 +309,29 @@ export default function EventsPage() {
         <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
           Setiap e-tiket dilengkapi tanda tangan digital HMAC SHA-256 untuk memastikan keaslian tiket di pintu masuk gerbang (anti-calo & anti-duplikasi).
         </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-5 p-4 rounded-2xl bg-gradient-to-r from-blue-900/10 via-cyan-900/10 to-blue-900/10 border border-blue-500/20 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-blue-600/10 border border-blue-600/20 text-blue-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+              <LogIn className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-900 dark:text-white">
+                Sudah Memiliki Tiket atau Akun CETAS?
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                Gunakan akses Masuk untuk cek status e-tiket Presale, akses portal pelatih, atau login panitia.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("cetas:open-login"))}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-md transition shrink-0 active:scale-95"
+          >
+            <LogIn className="h-3.5 w-3.5" />
+            <span>Masuk / Cek E-Tiket</span>
+          </button>
+        </div>
       </div>
 
       {/* Events List */}
@@ -484,6 +528,31 @@ export default function EventsPage() {
             </div>
 
             <form onSubmit={handleBuyTicket} className="overflow-y-auto flex-1 pr-1 space-y-4 my-2">
+              {/* Login / Auto-fill banner */}
+              <div className="p-3 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 flex items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
+                  <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+                    <LogIn className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <span className="font-bold block text-[11px] text-blue-600 dark:text-blue-400">
+                      Akses Masuk Akun
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Masuk untuk isi otomatis & simpan riwayat tiket
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent("cetas:open-login"))}
+                  className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] transition shrink-0 flex items-center gap-1 shadow-sm"
+                >
+                  <LogIn className="h-3 w-3" />
+                  <span>Masuk Akun</span>
+                </button>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Jumlah Tiket
