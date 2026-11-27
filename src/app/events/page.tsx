@@ -129,6 +129,7 @@ export default function EventsPage() {
 
   const [selectedTier, setSelectedTier] = useState<{ event: EventItem; tier: TicketTier } | null>(null);
   const [ticketQty, setTicketQty] = useState(1);
+  const [isCustomQty, setIsCustomQty] = useState(false);
   const [buyerName, setBuyerName] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
@@ -137,6 +138,8 @@ export default function EventsPage() {
   // Auto-fill buyer details if user is logged in
   useEffect(() => {
     if (selectedTier) {
+      setTicketQty(1);
+      setIsCustomQty(false);
       try {
         const adminSessionStr = localStorage.getItem("cetas_admin_session");
         if (adminSessionStr) {
@@ -554,25 +557,114 @@ export default function EventsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Jumlah Tiket
-                </label>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Jumlah Tiket
+                  </label>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Sisa Kuota: <strong className="text-blue-600 dark:text-cyan-400">{selectedTier.tier.quotaRemaining}</strong> tiket
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   {[1, 2, 3, 4, 5].map((num) => (
                     <button
                       type="button"
                       key={num}
-                      onClick={() => setTicketQty(num)}
+                      onClick={() => {
+                        setIsCustomQty(false);
+                        setTicketQty(num);
+                      }}
                       className={`h-9 w-9 rounded-xl font-bold text-xs border transition ${
-                        ticketQty === num
-                          ? "border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300"
-                          : "border-slate-200 dark:border-slate-700"
+                        !isCustomQty && ticketQty === num
+                          ? "border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300 ring-2 ring-blue-500/20"
+                          : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                       }`}
                     >
                       {num}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCustomQty(true);
+                      if (ticketQty <= 5) setTicketQty(6);
+                    }}
+                    className={`h-9 px-3 rounded-xl font-bold text-xs border transition flex items-center gap-1 ${
+                      isCustomQty || ticketQty > 5
+                        ? "border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300 ring-2 ring-blue-500/20"
+                        : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                    }`}
+                  >
+                    <span>+ Custom (&gt;5)</span>
+                  </button>
                 </div>
+
+                {/* Custom Quantity Input Box */}
+                {(isCustomQty || ticketQty > 5) && (
+                  <div className="mt-2.5 p-3 rounded-2xl bg-blue-50/50 dark:bg-slate-800/80 border border-blue-500/30 space-y-2">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-1 shadow-sm">
+                        <button
+                          type="button"
+                          onClick={() => setTicketQty((q) => Math.max(1, q - 1))}
+                          className="h-8 w-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white font-black hover:bg-slate-200 flex items-center justify-center text-sm active:scale-95 transition"
+                        >
+                          -
+                        </button>
+                        <input
+                          type="number"
+                          min={1}
+                          max={selectedTier.tier.quotaRemaining || 500}
+                          value={ticketQty}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value);
+                            const maxQ = selectedTier.tier.quotaRemaining || 500;
+                            if (isNaN(val)) {
+                              setTicketQty(1);
+                            } else {
+                              setTicketQty(Math.min(maxQ, Math.max(1, val)));
+                            }
+                          }}
+                          className="w-16 text-center font-black text-sm bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const maxQ = selectedTier.tier.quotaRemaining || 500;
+                            setTicketQty((q) => Math.min(maxQ, q + 1));
+                          }}
+                          className="h-8 w-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white font-black hover:bg-slate-200 flex items-center justify-center text-sm active:scale-95 transition"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                        Ketik jumlah tiket atau gunakan pilihan cepat di bawah (Maks. {selectedTier.tier.quotaRemaining} tiket).
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[10px] text-slate-400 font-semibold mr-1">Cepat:</span>
+                      {[6, 10, 15, 20, 30, 50, 100].map((num) => {
+                        if (num > (selectedTier.tier.quotaRemaining || 500)) return null;
+                        return (
+                          <button
+                            type="button"
+                            key={num}
+                            onClick={() => setTicketQty(num)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                              ticketQty === num
+                                ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-400"
+                            }`}
+                          >
+                            {num}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3">

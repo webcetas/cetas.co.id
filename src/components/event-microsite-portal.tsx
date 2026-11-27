@@ -1745,21 +1745,61 @@ export function EventMicrositePortal({ identifier }: EventMicrositePortalProps) 
                     <label className="text-xs font-black text-slate-300 uppercase tracking-wider">
                       2. Jumlah Tiket:
                     </label>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         onClick={() => setTicketQty((q) => Math.max(1, q - 1))}
-                        className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-black"
+                        className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-black flex items-center justify-center text-sm"
                       >
                         -
                       </button>
-                      <span className="font-mono text-base font-black w-6 text-center">{ticketQty}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={eventData.tiers?.find((t) => t.id === selectedTierId)?.quotaRemaining || 500}
+                        value={ticketQty}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value);
+                          const maxQ = eventData.tiers?.find((t) => t.id === selectedTierId)?.quotaRemaining || 500;
+                          if (isNaN(val)) setTicketQty(1);
+                          else setTicketQty(Math.min(maxQ, Math.max(1, val)));
+                        }}
+                        className="w-16 h-8 text-center font-mono text-base font-black rounded-xl bg-black/40 border border-white/20 text-white focus:outline-none focus:border-cyan-400"
+                      />
                       <button
-                        onClick={() => setTicketQty((q) => Math.min(10, q + 1))}
-                        className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-black"
+                        type="button"
+                        onClick={() => {
+                          const maxQ = eventData.tiers?.find((t) => t.id === selectedTierId)?.quotaRemaining || 500;
+                          setTicketQty((q) => Math.min(maxQ, q + 1));
+                        }}
+                        className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-black flex items-center justify-center text-sm"
                       >
                         +
                       </button>
                     </div>
+                  </div>
+
+                  {/* Quick Preset Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[10px] text-slate-400 mr-1 font-semibold">Pilihan Cepat:</span>
+                    {[1, 2, 3, 5, 10, 15, 20, 30, 50].map((num) => {
+                      const maxQ = eventData.tiers?.find((t) => t.id === selectedTierId)?.quotaRemaining || 500;
+                      if (num > maxQ) return null;
+                      return (
+                        <button
+                          type="button"
+                          key={num}
+                          onClick={() => setTicketQty(num)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                            ticketQty === num
+                              ? "bg-cyan-500/25 border-cyan-400 text-cyan-300 shadow-sm"
+                              : "bg-white/5 border-white/10 text-slate-300 hover:border-white/20"
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
